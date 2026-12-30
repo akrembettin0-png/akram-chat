@@ -2,93 +2,222 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f766e">
-  <meta name="description" content="Akram Chat - تطبيق محادثة عربي سريع ومتجاوب">
-  <title>Akram Chat | محادثاتي</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#160b2e">
+  <meta name="description" content="Dream - غرفة صوتية وألعاب جماعية بعملات افتراضية">
+  <title>Dream | الغرفة الصوتية والألعاب</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="app-shell" id="appShell">
-    <aside class="sidebar" aria-label="قائمة المحادثات">
-      <header class="sidebar-header">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">A</div>
-          <div>
-            <h1>Akram Chat</h1>
-            <p>محادثاتك في مكان واحد</p>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <main class="app">
+    <header class="topbar glass">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">D</div>
+        <div>
+          <h1>Dream</h1>
+          <p>غرفة صوتية • ألعاب • هدايا</p>
+        </div>
+      </div>
+      <div class="wallet" aria-label="محفظة العملات الافتراضية">
+        <span class="coin" aria-hidden="true">◉</span>
+        <strong id="balanceValue">10,000</strong>
+        <button id="dailyCoinsButton" type="button" title="عملات تجريبية">+</button>
+      </div>
+    </header>
+
+    <section class="sound-bar glass" aria-label="التحكم في الصوت">
+      <button id="soundToggleButton" class="sound-toggle" type="button" aria-pressed="true">
+        <span id="soundToggleIcon" aria-hidden="true">🔊</span>
+        <span id="soundToggleText">صوت الألعاب يعمل</span>
+      </button>
+      <label class="volume-control" for="gameVolume">
+        <span>المستوى</span>
+        <input id="gameVolume" type="range" min="0" max="100" value="72" aria-label="مستوى صوت الألعاب">
+      </label>
+      <span id="audioStatus" class="audio-status" role="status">الصوت يبدأ بعد أول لمسة</span>
+    </section>
+
+    <section class="room glass" aria-labelledby="roomTitle">
+      <div class="room-head">
+        <div>
+          <span class="live-pill"><i></i> مباشر تجريبي</span>
+          <h2 id="roomTitle">ليلة النجوم العربية</h2>
+          <p>غرفة صوتية محلية للتجربة — المقاعد والرسائل توضيحية</p>
+        </div>
+        <button id="giftButton" class="gift-button" type="button">
+          <span aria-hidden="true">🎁</span> هدية أنمي
+          <small>100 عملة</small>
+        </button>
+      </div>
+
+      <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المتحدثين"></div>
+
+      <div class="listeners-row">
+        <div class="listener-avatars" aria-hidden="true">
+          <span>س</span><span>ن</span><span>م</span><span>ل</span><span>+128</span>
+        </div>
+        <p><strong>132 مستمعاً</strong> في الغرفة الآن</p>
+        <button id="raiseHandButton" type="button">✋ طلب الميك</button>
+      </div>
+
+      <div class="mic-panel">
+        <div>
+          <h3>اختبار الميكروفون</h3>
+          <p id="micStatus">الميك مغلق. لن يعمل إلا إذا ضغطت الزر.</p>
+        </div>
+        <div class="mic-meter" aria-label="مستوى صوت الميكروفون">
+          <span id="micLevelBar"></span>
+        </div>
+        <div class="mic-actions">
+          <button id="micStartButton" class="primary-small" type="button">تشغيل اختبار الميك</button>
+          <button id="micMuteButton" type="button" disabled>كتم</button>
+          <button id="micStopButton" type="button" disabled>إيقاف</button>
+        </div>
+      </div>
+
+      <div class="room-chat">
+        <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="دردشة الغرفة"></div>
+        <form id="chatForm" class="chat-form">
+          <label class="sr-only" for="chatInput">اكتب رسالة في الغرفة</label>
+          <input id="chatInput" maxlength="140" autocomplete="off" placeholder="اكتب رسالة قصيرة في الغرفة...">
+          <button type="submit">إرسال</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="games glass" aria-labelledby="gamesTitle">
+      <div class="games-head">
+        <div>
+          <h2 id="gamesTitle">صالة الألعاب</h2>
+          <p>عملات افتراضية محلية فقط — لا شراء ولا سحب ولا أرباح حقيقية</p>
+        </div>
+        <div class="bet-picker" aria-label="اختيار قيمة الرهان">
+          <span>الرهان</span>
+          <div id="betOptions" class="bet-options"></div>
+        </div>
+      </div>
+
+      <nav class="game-tabs" aria-label="اختيار اللعبة">
+        <button type="button" class="game-tab active" data-game-tab="olympus">⚡ أوليمبوس</button>
+        <button type="button" class="game-tab" data-game-tab="fruitParty">🍓 حفلة الفواكه</button>
+        <button type="button" class="game-tab" data-game-tab="luckyFruit">🍉 فاكهة الحظ</button>
+        <button type="button" class="game-tab" data-game-tab="classic777">777 الأصلية</button>
+      </nav>
+
+      <article id="panel-olympus" class="game-panel active" data-game-panel="olympus">
+        <div class="game-title-row">
+          <div><h3>بوابة أوليمبوس</h3><p>شبكة 6×5 • فوز مبعثر • تتابعات ومضاعفات</p></div>
+          <div class="game-stats">
+            <span>لفات مجانية <strong id="olympusFreeSpins">0</strong></span>
+            <span>المضاعف <strong id="olympusMultiplier">×1</strong></span>
           </div>
         </div>
-        <button class="icon-button" id="themeButton" type="button" aria-label="تبديل المظهر" title="تبديل المظهر">◐</button>
-      </header>
+        <div id="olympusGrid" class="olympus-grid" aria-label="شبكة لعبة أوليمبوس"></div>
+        <p id="olympusMessage" class="game-message" role="status">اجمع 8 رموز متشابهة أو أكثر في أي مكان.</p>
+        <button id="olympusSpinButton" class="play-button gold" type="button">تدوير</button>
+      </article>
 
-      <div class="search-box">
-        <span aria-hidden="true">⌕</span>
-        <input id="searchInput" type="search" placeholder="ابحث في المحادثات..." autocomplete="off" aria-label="البحث في المحادثات">
-      </div>
-
-      <button class="new-chat-button" id="newChatButton" type="button">
-        <span aria-hidden="true">＋</span>
-        محادثة جديدة
-      </button>
-
-      <nav class="conversation-list" id="conversationList" aria-label="المحادثات"></nav>
-
-      <footer class="sidebar-footer">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span>متصل الآن</span>
-        <button id="resetButton" type="button">إعادة تعيين البيانات</button>
-      </footer>
-    </aside>
-
-    <main class="chat-panel" aria-label="نافذة المحادثة">
-      <header class="chat-header">
-        <button class="icon-button back-button" id="backButton" type="button" aria-label="العودة إلى المحادثات">→</button>
-        <div class="avatar" id="activeAvatar" aria-hidden="true">أ</div>
-        <div class="chat-title">
-          <h2 id="activeName">اختر محادثة</h2>
-          <p id="activeStatus">ابدأ من القائمة الجانبية</p>
+      <article id="panel-fruitParty" class="game-panel" data-game-panel="fruitParty" hidden>
+        <div class="game-title-row">
+          <div><h3>حفلة الفواكه</h3><p>اختر حتى 6 فواكه — الرهان يُحسب لكل فاكهة</p></div>
+          <div class="round-timer"><span>العدّاد</span><strong id="fruitPartyTimer">جاهز</strong></div>
         </div>
-        <div class="header-actions">
-          <button class="icon-button" id="clearChatButton" type="button" aria-label="مسح رسائل المحادثة" title="مسح الرسائل">⌫</button>
-          <button class="icon-button danger" id="deleteChatButton" type="button" aria-label="حذف المحادثة" title="حذف المحادثة">🗑</button>
+        <div id="fruitPartyGrid" class="fruit-party-grid" aria-label="فواكه حفلة الفواكه"></div>
+        <p id="fruitPartyMessage" class="game-message" role="status">اختر فواكهك ثم ابدأ الجولة الجماعية.</p>
+        <button id="fruitPartyStartButton" class="play-button pink" type="button">بدء الجولة</button>
+      </article>
+
+      <article id="panel-luckyFruit" class="game-panel" data-game-panel="luckyFruit" hidden>
+        <div class="game-title-row">
+          <div><h3>فاكهة الحظ</h3><p>جولة سريعة: بطيخ ×2 • برقوق ×2 • 77 ×8</p></div>
+          <div class="game-stats"><span>اختيارك <strong id="luckyChoiceLabel">بطيخ</strong></span></div>
         </div>
-      </header>
+        <div class="wheel-wrap">
+          <div class="wheel-pointer" aria-hidden="true">▼</div>
+          <div id="luckyWheel" class="lucky-wheel" aria-label="عجلة فاكهة الحظ">
+            <span class="wheel-label label-0">🍉</span><span class="wheel-label label-1">77</span>
+            <span class="wheel-label label-2">🫐</span><span class="wheel-label label-3">🍉</span>
+            <span class="wheel-label label-4">🫐</span><span class="wheel-label label-5">🍉</span>
+            <span class="wheel-label label-6">77</span><span class="wheel-label label-7">🫐</span>
+            <div class="wheel-center">حظك</div>
+          </div>
+        </div>
+        <div class="choice-row" id="luckyChoices">
+          <button type="button" class="choice active" data-lucky-choice="watermelon">🍉 بطيخ ×2</button>
+          <button type="button" class="choice" data-lucky-choice="plum">🫐 برقوق ×2</button>
+          <button type="button" class="choice" data-lucky-choice="seventySeven">77 ×8</button>
+        </div>
+        <p id="luckyMessage" class="game-message" role="status">اختر ثم دوّر العجلة.</p>
+        <button id="luckySpinButton" class="play-button green" type="button">تدوير العجلة</button>
+      </article>
 
-      <section class="messages" id="messages" aria-live="polite" aria-label="الرسائل"></section>
+      <article id="panel-classic777" class="game-panel" data-game-panel="classic777" hidden>
+        <div class="game-title-row">
+          <div><h3>الأصلية 777</h3><p>3 بكرات • 5 خطوط فوز • جاكبوت تصاعدي</p></div>
+          <div class="jackpot"><span>الجاكبوت</span><strong id="jackpotValue">25,000</strong></div>
+        </div>
+        <div id="classicReels" class="classic-reels" aria-label="بكرات لعبة 777"></div>
+        <p id="classicMessage" class="game-message" role="status">ثلاث سبعات على الخط الأوسط تفتح الجاكبوت.</p>
+        <button id="classicSpinButton" class="play-button red" type="button">تدوير 777</button>
+      </article>
+    </section>
 
-      <div class="typing" id="typingIndicator" hidden>
-        <span></span><span></span><span></span>
-        <em>يكتب الآن...</em>
+    <section class="history glass" aria-labelledby="historyTitle">
+      <div class="history-head">
+        <h2 id="historyTitle">سجل النتائج</h2>
+        <button id="resetWalletButton" type="button">تصفير التجربة</button>
       </div>
+      <ol id="historyList" class="history-list"></ol>
+    </section>
 
-      <form class="composer" id="composer">
-        <label class="sr-only" for="messageInput">اكتب رسالتك</label>
-        <textarea id="messageInput" rows="1" maxlength="2000" placeholder="اكتب رسالتك هنا..." autocomplete="off"></textarea>
-        <button class="send-button" id="sendButton" type="submit" aria-label="إرسال الرسالة">
-          <span>إرسال</span>
-          <span aria-hidden="true">➤</span>
-        </button>
-      </form>
-      <p class="composer-hint">اضغط Enter للإرسال، وShift + Enter لسطر جديد</p>
-    </main>
+    <footer class="footer-note">
+      نموذج محلي للتجربة. الصوت بين مستخدمين حقيقيين يحتاج خادم WebRTC أو LiveKit وحسابات وقاعدة بيانات في المرحلة التالية.
+    </footer>
+  </main>
+
+  <div id="giftOverlay" class="gift-overlay" hidden aria-hidden="true">
+    <div class="gift-stage">
+      <svg class="anime-gift" viewBox="0 0 320 420" role="img" aria-label="شخصية أنمي أصلية متحركة">
+        <defs>
+          <linearGradient id="hairGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#67e8f9"/><stop offset=".55" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/>
+          </linearGradient>
+          <linearGradient id="dressGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#db2777"/>
+          </linearGradient>
+          <radialGradient id="glowGradient"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#f0abfc" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="160" cy="190" r="150" fill="url(#glowGradient)"/>
+        <path class="wing wing-right" d="M176 178 C244 96 302 104 306 132 C270 142 282 176 238 190 C282 198 270 238 216 232 C196 230 184 208 176 178Z" fill="#bae6fd" opacity=".9"/>
+        <path class="wing wing-left" d="M144 178 C76 96 18 104 14 132 C50 142 38 176 82 190 C38 198 50 238 104 232 C124 230 136 208 144 178Z" fill="#fbcfe8" opacity=".9"/>
+        <path d="M112 92 C88 170 94 250 118 318 L140 318 C128 250 130 176 142 118Z" fill="url(#hairGradient)"/>
+        <path d="M208 92 C232 170 226 250 202 318 L180 318 C192 250 190 176 178 118Z" fill="url(#hairGradient)"/>
+        <ellipse cx="160" cy="118" rx="52" ry="58" fill="#ffe4e6"/>
+        <path d="M104 116 C102 48 218 42 216 116 C198 82 184 104 160 76 C140 104 122 82 104 116Z" fill="url(#hairGradient)"/>
+        <path d="M160 58 L172 30 L184 58 L214 50 L196 76 L222 92 L190 98 L160 82 L130 98 L98 92 L124 76 L106 50 L136 58 L148 30Z" fill="#facc15"/>
+        <circle cx="138" cy="126" r="7" fill="#312e81"/><circle cx="182" cy="126" r="7" fill="#312e81"/>
+        <circle cx="140" cy="123" r="2.5" fill="#fff"/><circle cx="184" cy="123" r="2.5" fill="#fff"/>
+        <path d="M148 150 Q160 160 172 150" fill="none" stroke="#be185d" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="122" cy="144" r="10" fill="#fda4af" opacity=".65"/><circle cx="198" cy="144" r="10" fill="#fda4af" opacity=".65"/>
+        <path d="M126 184 Q160 166 194 184 L224 330 Q160 362 96 330Z" fill="url(#dressGradient)"/>
+        <path d="M126 196 C92 218 76 252 82 282" fill="none" stroke="#ffe4e6" stroke-width="20" stroke-linecap="round"/>
+        <path d="M194 196 C228 218 244 252 238 282" fill="none" stroke="#ffe4e6" stroke-width="20" stroke-linecap="round"/>
+        <path d="M160 214 L176 246 L160 278 L144 246Z" fill="#fef08a"/>
+        <g class="sparkles" fill="#fef08a">
+          <path d="M52 84 l7 18 18 7 -18 7 -7 18 -7-18 -18-7 18-7Z"/>
+          <path d="M268 76 l6 15 15 6 -15 6 -6 15 -6-15 -15-6 15-6Z"/>
+          <path d="M250 318 l5 13 13 5 -13 5 -5 13 -5-13 -13-5 13-5Z"/>
+          <path d="M70 326 l5 13 13 5 -13 5 -5 13 -5-13 -13-5 13-5Z"/>
+        </g>
+      </svg>
+      <div class="gift-caption"><strong>هدية نجمة Dream</strong><span>منك إلى الغرفة ✨</span></div>
+    </div>
   </div>
 
-  <dialog id="newChatDialog">
-    <form method="dialog" id="newChatForm">
-      <h2>محادثة جديدة</h2>
-      <label for="newChatName">اسم الشخص أو المجموعة</label>
-      <input id="newChatName" name="name" type="text" maxlength="60" required placeholder="مثال: أحمد">
-      <label for="newChatStatus">الحالة</label>
-      <input id="newChatStatus" name="status" type="text" maxlength="80" placeholder="مثال: متصل الآن">
-      <div class="dialog-actions">
-        <button class="secondary-button" value="cancel" formnovalidate>إلغاء</button>
-        <button class="primary-button" id="createChatButton" value="default">إنشاء المحادثة</button>
-      </div>
-    </form>
-  </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="app.js" defer></script>
 </body>
 </html>
