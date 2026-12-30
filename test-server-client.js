@@ -41,3 +41,6 @@ assert.ok(app.includes("window.DreamLocal"), "local bridge missing");
 assert.ok(app.includes("enterRoomShell") && app.includes("openGames"), "screen bridge incomplete");
 
 console.log("Dream server-client checks passed");
+
+assert.ok(app.includes("requestDreamMicrophone") && app.includes("microphoneErrorMessage"), "microphone fallback/diagnostics missing");
+assert.ok(client.includes("الميكروفون يحتاج HTTPS"), "server microphone secure-context guidance missing");

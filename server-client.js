@@ -339,7 +339,9 @@ const voice={
  async getStream(){
   if(this.stream?.active)return this.stream;
   window.DreamLocal.stopLocalMicrophone();
-  this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error(window.isSecureContext?"المتصفح لا يدعم الميكروفون":"الميكروفون يحتاج HTTPS أو localhost");
+  try{this.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  catch(e){if(e?.name!=="OverconstrainedError"&&e?.name!=="ConstraintNotSatisfiedError")throw e;this.stream=await navigator.mediaDevices.getUserMedia({audio:true})}
   this.attachAnalyser(this.stream,null);
   return this.stream;
  },
@@ -429,7 +431,8 @@ const voice={
   if(S.roomState.me.adminMuted){toast("أنت مكتوم إدارياً من إدارة الغرفة");return}
   if(!this.desired||this.muted){
    this.desired=true;this.muted=false;
-   await this.getStream();await this.sync();
+   try{await this.getStream()}catch(e){this.desired=false;this.muted=false;updateMicButtons();toast(!window.isSecureContext?"الميكروفون يحتاج HTTPS أو localhost":e?.name==="NotAllowedError"?"تم رفض إذن الميكروفون؛ اسمح به من إعدادات المتصفح ثم حاول":"تعذر تشغيل الميكروفون");return}
+   await this.sync();
    await post(`/api/rooms/${roomId()}/mic-state`,{state:"on"});
   }else{
    this.muted=true;await this.sync();

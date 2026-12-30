@@ -2189,6 +2189,28 @@ function updateMicMeter() {
   microphone.raf = window.requestAnimationFrame(updateMicMeter);
 }
 
+function microphoneErrorMessage(error) {
+  if (!window.isSecureContext) return "الميكروفون يحتاج فتح Dream عبر HTTPS أو localhost، ولا يعمل من ملف محلي داخل بعض التطبيقات.";
+  if (error?.name === "NotAllowedError" || error?.name === "SecurityError") return "تم رفض إذن الميكروفون. اسمح به من إعدادات المتصفح/التطبيق ثم اضغط تشغيل المايك من جديد.";
+  if (error?.name === "NotFoundError" || error?.name === "DevicesNotFoundError") return "لم يعثر الهاتف على ميكروفون متاح.";
+  if (error?.name === "NotReadableError" || error?.name === "TrackStartError") return "الميكروفون مستعمل في تطبيق آخر أو تعذر فتحه. أغلق التطبيق الآخر ثم حاول من جديد.";
+  return "لم يتم تشغيل الميك. تحقق من الإذن، أو افتح النسخة عبر HTTPS/localhost.";
+}
+async function requestDreamMicrophone() {
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+  } catch (error) {
+    if (error?.name !== "OverconstrainedError" && error?.name !== "ConstraintNotSatisfiedError") throw error;
+    return requestDreamMicrophoneFallback();
+  }
+}
+async function requestDreamMicrophoneFallback() {
+  // Some Android WebViews reject enhanced constraints; retry with the plain microphone.
+  return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+}
 async function startMicrophone() {
   if (microphone.stream) return;
   if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
@@ -2198,16 +2220,9 @@ async function startMicrophone() {
   }
   try {
     elements.micStatus.textContent = "بانتظار إذن الميكروفون...";
+    microphone.stream = await requestDreamMicrophone();
     const ready = await audio.ensure();
     if (!ready || !audio.context) throw new Error("تعذر فتح محرك الصوت");
-    microphone.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      },
-      video: false
-    });
     microphone.source = audio.context.createMediaStreamSource(microphone.stream);
     microphone.analyser = audio.context.createAnalyser();
     microphone.analyser.fftSize = 1024;
@@ -2221,7 +2236,7 @@ async function startMicrophone() {
   } catch (error) {
     console.warn("تعذر تشغيل الميكروفون.", error);
     stopMicrophone(false);
-    elements.micStatus.textContent = "لم يتم تشغيل الميك. تحقق من الإذن، أو افتح النسخة عبر HTTPS/localhost.";
+    elements.micStatus.textContent = microphoneErrorMessage(error);
     showToast("تعذر تشغيل الميكروفون");
   }
 }
