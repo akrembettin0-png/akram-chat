@@ -30,198 +30,390 @@ function weightedPick(items) {
   return items[items.length - 1];
 }
 
+const DREAM_TRACKS = {
+  olympus: {
+    bpm: 92, root: 45, wave: "sawtooth", filter: 1450,
+    chords: [[0,3,7,12],[-4,0,3,7],[-2,2,5,9],[-5,-1,2,7]],
+    melody: [12,null,15,null,19,null,15,12, 10,null,12,null,15,null,10,null, 12,null,15,null,22,null,19,15, 12,null,10,null,7,null,3,null],
+    bass: [0,null,null,0,null,null,7,null,0,null,null,0,null,10,null,7,null],
+    kick: [0,8], snare: [12], hat: [4,12], stab: [0,7,10]
+  },
+  fruitParty: {
+    bpm: 126, root: 48, wave: "triangle", filter: 3200,
+    chords: [[0,4,7,11],[5,9,12,16],[7,11,14,17],[9,12,16,19]],
+    melody: [12,16,19,16,21,19,16,12, 17,21,24,21,19,16,14,16, 19,23,26,23,21,19,16,19, 21,19,16,14,12,null,16,null],
+    bass: [0,null,7,null,12,null,7,null,0,null,7,null,12,14,16,null],
+    kick: [0,4,8,12], snare: [4,12], hat: [2,6,10,14], stab: [3,11]
+  },
+  luckyFruit: {
+    bpm: 112, root: 43, wave: "square", filter: 1900,
+    chords: [[0,3,7,10],[0,3,7,10],[-2,2,5,9],[1,5,8,12]],
+    melody: [12,null,null,15,null,14,null,12,null,10,null,12,null,null,7,null, 12,null,null,15,null,19,null,17,null,15,null,14,null,12,null,10,null],
+    bass: [0,null,null,10,null,null,0,null,12,null,null,10,null,7,null,5,null],
+    kick: [0,3,8,11], snare: [6,14], hat: [2,5,10,13], stab: [6,14]
+  },
+  classic777: {
+    bpm: 104, root: 46, wave: "triangle", filter: 2600,
+    chords: [[0,4,7,10],[2,5,9,12],[5,9,12,15],[7,11,14,17]],
+    melody: [12,null,16,19,null,22,19,16, 14,null,17,21,null,19,17,14, 17,null,21,24,null,26,24,21, 19,16,14,12,null,10,null,12,null],
+    bass: [0,null,4,null,7,null,11,null,12,null,11,null,7,null,4,null],
+    kick: [0,7,8,14], snare: [4,11,12], hat: [0,2,4,6,8,10,12,14], stab: [0,4,8,12]
+  }
+};
+
 class DreamAudioEngine {
   constructor(statusElement) {
     this.statusElement = statusElement;
-    this.context = null;
-    this.masterGain = null;
-    this.gameGain = null;
-    this.compressor = null;
-    this.enabled = true;
-    this.volume = 0.72;
-    this.activeVoices = new Set();
-    this.longVoices = new Set();
-    this.resumeOnInteraction = false;
-    this.failed = false;
+    this.context = null; this.masterGain = null; this.musicGain = null; this.gameGain = null;
+    this.musicBus = null; this.sfxBus = null; this.musicFilter = null; this.compressor = null;
+    this.reverb = null; this.delay = null; this.noiseBuffer = null;
+    this.enabled = true; this.musicEnabled = true; this.sfxEnabled = true;
+    this.volume = 0.72; this.musicVolume = 0.55;
+    this.gameMuted = { olympus:false, fruitParty:false, luckyFruit:false, classic777:false };
+    this.currentGame = "olympus"; this.currentTrack = "olympus";
+    this.intensity = 0.28; this.baseIntensity = 0.28; this.intensityTimer = null;
+    this.ducked = false; this.schedulerTimer = null; this.nextStepTime = 0; this.stepIndex = 0;
+    this.musicWasPlaying = false; this.crossfade = 1;
+    this.activeVoices = new Set(); this.longVoices = new Set(); this.musicVoices = new Set();
+    this.resumeOnInteraction = false; this.failed = false;
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("dream-audio-settings-v2") || "null");
+      if (saved) {
+        this.enabled = saved.enabled !== false; this.musicEnabled = saved.musicEnabled !== false;
+        this.sfxEnabled = saved.sfxEnabled !== false;
+        this.volume = Math.max(0, Math.min(1, Number(saved.volume ?? this.volume)));
+        this.musicVolume = Math.max(0, Math.min(1, Number(saved.musicVolume ?? this.musicVolume)));
+        if (saved.gameMuted) Object.keys(this.gameMuted).forEach((k)=>{ this.gameMuted[k] = Boolean(saved.gameMuted[k]); });
+      }
+    } catch (_) {}
   }
-
-  setStatus(text) {
-    if (this.statusElement) this.statusElement.textContent = text;
+  saveSettings() {
+    try { window.localStorage.setItem("dream-audio-settings-v2", JSON.stringify({
+      enabled:this.enabled, musicEnabled:this.musicEnabled, sfxEnabled:this.sfxEnabled,
+      volume:this.volume, musicVolume:this.musicVolume, gameMuted:this.gameMuted
+    })); } catch (_) {}
   }
-
+  setStatus(text) { if (this.statusElement) this.statusElement.textContent = text; }
+  isGameMuted(game = this.currentGame) { return Boolean(this.gameMuted[game]); }
   async ensure() {
     if (this.failed) return false;
     try {
       if (!this.context) {
         const AudioCtor = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtor) throw new Error("WebAudio غير مدعوم في هذا المتصفح");
-
-        this.context = new AudioCtor({ latencyHint: "interactive" });
-        this.compressor = this.context.createDynamicsCompressor();
-        this.compressor.threshold.value = -18;
-        this.compressor.knee.value = 18;
-        this.compressor.ratio.value = 8;
-        this.compressor.attack.value = 0.003;
-        this.compressor.release.value = 0.18;
-
-        this.masterGain = this.context.createGain();
-        this.gameGain = this.context.createGain();
-        this.gameGain.connect(this.masterGain);
-        this.masterGain.connect(this.compressor);
-        this.compressor.connect(this.context.destination);
+        this.context = new AudioCtor({ latencyHint:"interactive" });
+        const ctx = this.context;
+        this.compressor = ctx.createDynamicsCompressor();
+        Object.assign(this.compressor.threshold, { value:-16 }); this.compressor.knee.value = 18;
+        this.compressor.ratio.value = 8; this.compressor.attack.value = 0.003; this.compressor.release.value = 0.18;
+        this.masterGain = ctx.createGain(); this.musicGain = ctx.createGain(); this.gameGain = ctx.createGain();
+        this.musicBus = ctx.createGain(); this.sfxBus = ctx.createGain();
+        this.musicFilter = ctx.createBiquadFilter(); this.musicFilter.type = "lowpass"; this.musicFilter.frequency.value = 1800; this.musicFilter.Q.value = 0.4;
+        this.musicBus.connect(this.musicFilter); this.musicFilter.connect(this.musicGain);
+        this.sfxBus.connect(this.gameGain); this.musicGain.connect(this.masterGain); this.gameGain.connect(this.masterGain);
+        this.masterGain.connect(this.compressor); this.compressor.connect(ctx.destination);
+        // Reverb مولّد من ضجيج متناقص، بلا أي ملف خارجي.
+        this.reverb = ctx.createConvolver(); this.reverb.buffer = this.makeImpulse(2.4, 2.6);
+        const reverbGain = ctx.createGain(); reverbGain.gain.value = 0.32;
+        this.reverb.connect(reverbGain); reverbGain.connect(this.masterGain);
+        const musicSend = ctx.createGain(); musicSend.gain.value = 0.24; this.musicBus.connect(musicSend); musicSend.connect(this.reverb);
+        const sfxSend = ctx.createGain(); sfxSend.gain.value = 0.18; this.sfxBus.connect(sfxSend); sfxSend.connect(this.reverb);
+        // Delay موسيقي خفيف.
+        this.delay = ctx.createDelay(1); this.delay.delayTime.value = 0.28;
+        const feedback = ctx.createGain(); feedback.gain.value = 0.24;
+        const delayFilter = ctx.createBiquadFilter(); delayFilter.type = "lowpass"; delayFilter.frequency.value = 2400;
+        const delayGain = ctx.createGain(); delayGain.gain.value = 0.16;
+        this.musicBus.connect(this.delay); this.delay.connect(delayFilter); delayFilter.connect(feedback); feedback.connect(this.delay);
+        delayFilter.connect(delayGain); delayGain.connect(this.musicGain);
+        // Chorus واسع بلا ملفات: تأخير قصير معدّل بـ LFO.
+        this.chorusDelay = ctx.createDelay(0.08); this.chorusDelay.delayTime.value = 0.019;
+        const chorusGain = ctx.createGain(); chorusGain.gain.value = 0.14;
+        const chorusFilter = ctx.createBiquadFilter(); chorusFilter.type="lowpass"; chorusFilter.frequency.value=4200;
+        this.musicBus.connect(this.chorusDelay); this.chorusDelay.connect(chorusFilter); chorusFilter.connect(chorusGain); chorusGain.connect(this.musicGain);
+        this.chorusLfo = ctx.createOscillator(); this.chorusDepth = ctx.createGain();
+        this.chorusLfo.frequency.value = 0.32; this.chorusDepth.gain.value = 0.0045;
+        this.chorusLfo.connect(this.chorusDepth); this.chorusDepth.connect(this.chorusDelay.delayTime); this.chorusLfo.start();
+        this.noiseBuffer = this.makeNoiseBuffer();
         this.applyGain(true);
-
-        this.context.addEventListener("statechange", () => {
+        ctx.addEventListener("statechange", () => {
           if (!this.context) return;
-          if (this.context.state === "running") this.setStatus("الصوت جاهز");
+          if (this.context.state === "running") this.setStatus(this.enabled ? "الموسيقى والصوت جاهزان" : "الصوت العام مكتوم");
           else if (document.visibilityState === "hidden") this.setStatus("الصوت متوقف مؤقتاً");
           else this.setStatus("المس الشاشة لتشغيل الصوت");
         });
       }
-
-      if (this.context.state === "suspended" && document.visibilityState === "visible") {
-        await this.context.resume();
-      }
+      if (this.context.state === "suspended" && document.visibilityState === "visible") await this.context.resume();
       this.resumeOnInteraction = false;
-      this.setStatus(this.enabled ? "الصوت جاهز" : "صوت الألعاب مكتوم");
+      if (this.context.state === "running") this.startMusic();
+      this.setStatus(this.enabled ? "الموسيقى والصوت جاهزان" : "الصوت العام مكتوم");
       return this.context.state === "running";
     } catch (error) {
       console.warn("تعذر تشغيل محرك الصوت، ستستمر الواجهة بلا مؤثرات.", error);
-      this.failed = true;
-      this.setStatus("الصوت غير متاح في هذا المتصفح");
-      return false;
+      this.failed = true; this.setStatus("الصوت غير متاح في هذا المتصفح"); return false;
     }
   }
-
-  applyGain(immediate = false) {
-    if (!this.context || !this.masterGain || !this.gameGain) return;
+  makeNoiseBuffer() {
+    const ctx = this.context, buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), data = buffer.getChannelData(0);
+    for (let i=0;i<data.length;i+=1) data[i] = Math.random()*2-1;
+    return buffer;
+  }
+  makeImpulse(duration, decay) {
+    const ctx = this.context, rate = ctx.sampleRate, length = Math.floor(rate*duration);
+    const buffer = ctx.createBuffer(2, length, rate);
+    for (let ch=0;ch<2;ch+=1) { const d=buffer.getChannelData(ch);
+      for (let i=0;i<length;i+=1) d[i]=(Math.random()*2-1)*Math.pow(1-i/length,decay); }
+    return buffer;
+  }
+  applyGain(immediate=false) {
+    if (!this.context || !this.masterGain) return;
     const now = this.context.currentTime;
-    const masterValue = this.enabled ? 0.9 : 0;
-    const gameValue = Math.max(0, Math.min(1, this.volume)) * 0.82;
-    if (immediate) {
-      this.masterGain.gain.setValueAtTime(masterValue, now);
-      this.gameGain.gain.setValueAtTime(gameValue, now);
-    } else {
-      this.masterGain.gain.cancelScheduledValues(now);
-      this.gameGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(masterValue, now, 0.025);
-      this.gameGain.gain.setTargetAtTime(gameValue, now, 0.025);
+    const muted = this.isGameMuted();
+    const master = this.enabled ? 0.92 : 0;
+    const music = (this.musicEnabled && !muted) ? this.musicVolume * 0.42 * (this.ducked ? 0.32 : 1) * this.crossfade : 0;
+    const sfx = (this.sfxEnabled && !muted) ? this.volume * 0.82 : 0;
+    [[this.masterGain,master],[this.musicGain,music],[this.gameGain,sfx]].forEach(([node,value])=>{
+      if (immediate) node.gain.setValueAtTime(value, now);
+      else { node.gain.cancelScheduledValues(now); node.gain.setTargetAtTime(value, now, 0.035); }
+    });
+    if (this.musicFilter) {
+      const track = DREAM_TRACKS[this.currentTrack];
+      this.musicFilter.frequency.setTargetAtTime(track.filter * (0.72 + this.intensity*0.65), now, 0.12);
     }
   }
-
-  setEnabled(enabled) {
-    this.enabled = Boolean(enabled);
-    if (!this.enabled) this.stopLongVoices();
-    this.applyGain();
-    this.setStatus(this.enabled ? (this.context ? "الصوت جاهز" : "الصوت يبدأ بعد أول لمسة") : "صوت الألعاب مكتوم");
+  setEnabled(enabled) { this.enabled=Boolean(enabled); if(!this.enabled) this.stopLongVoices(); this.saveSettings(); this.applyGain();
+    this.setStatus(this.enabled ? (this.context?"الموسيقى والصوت جاهزان":"الصوت يبدأ بعد أول لمسة") : "الصوت العام مكتوم"); }
+  setMusicEnabled(enabled) { this.musicEnabled=Boolean(enabled); this.saveSettings(); this.applyGain(); if(enabled) this.startMusic(); }
+  setSfxEnabled(enabled) { this.sfxEnabled=Boolean(enabled); if(!enabled) this.stopLongVoices(); this.saveSettings(); this.applyGain(); }
+  setVolume(value) { this.volume=Math.max(0,Math.min(1,Number(value)||0)); this.saveSettings(); this.applyGain(); }
+  setMusicVolume(value) { this.musicVolume=Math.max(0,Math.min(1,Number(value)||0)); this.saveSettings(); this.applyGain(); }
+  setGameMuted(game, muted) {
+    if (!(game in this.gameMuted)) return;
+    this.gameMuted[game]=Boolean(muted); this.saveSettings();
+    if (game===this.currentGame) { if(muted) this.stopLongVoices(); this.applyGain(); if(!muted) this.startMusic(); }
   }
-
-  setVolume(value) {
-    this.volume = Math.max(0, Math.min(1, Number(value) || 0));
-    this.applyGain();
+  setDucked(ducked) { this.ducked=Boolean(ducked); this.applyGain(); }
+  setIntensity(value, holdMs=0) {
+    this.intensity=Math.max(0,Math.min(1,Number(value)||0)); this.applyGain();
+    window.clearTimeout(this.intensityTimer);
+    if (holdMs>0) this.intensityTimer=window.setTimeout(()=>{ this.intensity=this.baseIntensity; this.applyGain(); }, holdMs);
   }
-
-  stopVoice(voice) {
-    if (!voice) return;
+  setCurrentGame(game) {
+    if (!DREAM_TRACKS[game] || game===this.currentGame) { this.currentGame=game||this.currentGame; this.applyGain(); return; }
+    this.currentGame=game;
+    // Crossfade قصير عند تبديل الهوية الموسيقية.
+    this.crossfade=0.12; this.applyGain();
+    window.setTimeout(()=>{ this.currentTrack=game; this.stepIndex=0;
+      if(this.context) this.nextStepTime=Math.max(this.nextStepTime,this.context.currentTime+0.05);
+      this.crossfade=1; this.applyGain(); this.startMusic();
+    }, 180);
+  }
+  startMusic() {
+    if (!this.context || this.context.state!=="running" || this.schedulerTimer || document.visibilityState!=="visible") return;
+    this.musicWasPlaying=true;
+    this.nextStepTime=Math.max(this.nextStepTime, this.context.currentTime+0.06);
+    const tick=()=>this.scheduleAhead();
+    tick(); this.schedulerTimer=window.setInterval(tick,25);
+  }
+  stopScheduler() { if(this.schedulerTimer) window.clearInterval(this.schedulerTimer); this.schedulerTimer=null; }
+  scheduleAhead() {
+    if (!this.context || this.context.state!=="running") return;
+    const track=DREAM_TRACKS[this.currentTrack], stepDur=60/track.bpm/4;
+    while (this.nextStepTime < this.context.currentTime+0.14) {
+      if (this.enabled && this.musicEnabled && !this.isGameMuted()) this.scheduleStep(this.stepIndex,this.nextStepTime,track);
+      this.nextStepTime+=stepDur; this.stepIndex=(this.stepIndex+1)%64;
+    }
+  }
+  midi(m) { return 440*Math.pow(2,(m-69)/12); }
+  scheduleStep(step,time,track) {
+    const bar=Math.floor(step/16)%track.chords.length, s=step%16, chord=track.chords[bar], root=track.root;
+    const inten=this.intensity;
+    if (s===0) {
+      chord.forEach((offset,i)=>this.musicNote(root+12+offset,time,60/track.bpm*4,track.wave,0.018+inten*0.02,0.28, i*7-10));
+      if (this.currentTrack==="olympus" || this.currentTrack==="fruitParty")
+        chord.forEach((offset,i)=>this.musicNote(root+24+offset,time+i*0.055,0.55,"sine",0.035,0.004));
+    }
+    const bass=track.bass[s];
+    if (bass!==null && bass!==undefined) this.musicNote(root-12+bass,time,0.24,this.currentTrack==="luckyFruit"?"sawtooth":"triangle",0.075+inten*0.05,0.006);
+    const melody=track.melody[step%32];
+    if (melody!==null && melody!==undefined && (inten>0.16 || s%2===0)) {
+      const type=this.currentTrack==="fruitParty"?"sine":this.currentTrack==="luckyFruit"?"square":this.currentTrack==="classic777"?"triangle":"sawtooth";
+      this.musicNote(root+24+melody,time,this.currentTrack==="olympus"?0.42:0.24,type,0.028+inten*0.045,0.008);
+      if (inten>0.62 && s%4===2) this.musicNote(root+31+melody,time+0.03,0.2,"sine",0.018,0.004);
+    }
+    if (inten>0.2 && track.kick.includes(s)) this.drum("kick",time,0.16+inten*0.13);
+    if (inten>0.34 && track.snare.includes(s)) this.drum(this.currentTrack==="fruitParty"?"clap":"snare",time,0.07+inten*0.07);
+    if (inten>0.42 && track.hat.includes(s)) this.drum("hat",time,0.025+inten*0.035);
+    if (inten>0.58 && track.stab.includes(s)) chord.slice(0,3).forEach((offset)=>this.musicNote(root+12+offset,time,0.22,"sawtooth",0.026,0.012));
+  }
+  musicNote(midi,time,duration,type,volume,attack=0.01,detune=0) {
+    if (!this.context || this.musicVoices.size>=56) return;
     try {
-      const now = this.context ? this.context.currentTime : 0;
-      voice.gain.gain.cancelScheduledValues(now);
-      voice.gain.gain.setTargetAtTime(0.0001, now, 0.015);
-      voice.oscillator.stop(now + 0.06);
-    } catch (_) {
-      // الصوت قد يكون انتهى أصلاً؛ لا نكسر الواجهة.
-    }
-    this.activeVoices.delete(voice);
-    this.longVoices.delete(voice);
-  }
-
-  stopLongVoices() {
-    [...this.longVoices].forEach((voice) => this.stopVoice(voice));
-  }
-
-  async suspendForHiddenPage() {
-    this.stopLongVoices();
-    if (!this.context || this.context.state !== "running") return;
-    try {
-      await this.context.suspend();
-      this.resumeOnInteraction = true;
-      this.setStatus("الصوت متوقف مؤقتاً");
-    } catch (error) {
-      console.warn("تعذر تعليق الصوت عند إخفاء الصفحة.", error);
-    }
-  }
-
-  tone({ frequency = 440, endFrequency = null, duration = 0.14, type = "sine", volume = 0.16, delay = 0, long = false } = {}) {
-    if (!this.enabled || !this.context || this.context.state !== "running" || !this.gameGain) return;
-    if (long) this.stopLongVoices();
-    if (this.activeVoices.size >= 14) {
-      const oldest = this.activeVoices.values().next().value;
-      this.stopVoice(oldest);
-    }
-
-    try {
-      const start = this.context.currentTime + Math.max(0, delay);
-      const oscillator = this.context.createOscillator();
-      const gain = this.context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(Math.max(30, frequency), start);
-      if (endFrequency) {
-        oscillator.frequency.exponentialRampToValueAtTime(Math.max(30, endFrequency), start + duration);
+      const gain=this.context.createGain(), filter=this.context.createBiquadFilter();
+      const baseFilter=this.currentTrack==="luckyFruit"?2100:this.currentTrack==="olympus"?2800:3800;
+      filter.type="lowpass"; filter.Q.value=0.65;
+      filter.frequency.setValueAtTime(baseFilter*0.55,time);
+      filter.frequency.exponentialRampToValueAtTime(baseFilter,time+Math.min(0.18,duration*0.4));
+      filter.frequency.exponentialRampToValueAtTime(baseFilter*0.62,time+duration);
+      // مغلف ADSR ناعم بدل قطع حاد.
+      gain.gain.setValueAtTime(0.0001,time);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,volume),time+attack);
+      gain.gain.setTargetAtTime(volume*0.72,time+attack,Math.max(0.03,duration*0.18));
+      gain.gain.setTargetAtTime(0.0001,time+Math.max(attack,duration*0.72),Math.max(0.025,duration*0.12));
+      filter.connect(gain); gain.connect(this.musicBus);
+      const layers = this.currentTrack==="olympus" ? [[1,type,1,0],[2,"triangle",0.24,4],[0.5,"sine",0.34,-3]]
+        : this.currentTrack==="fruitParty" ? [[1,"sine",1,0],[2,"triangle",0.2,3],[3,"sine",0.07,-2]]
+        : this.currentTrack==="luckyFruit" ? [[1,"square",0.72,0],[1.5,"triangle",0.28,2],[2,"sine",0.16,-3]]
+        : [[1,"triangle",1,0],[2,"sine",0.3,2],[4,"sine",0.06,-2]];
+      const oscs=[];
+      layers.forEach(([mult,wave,level,det])=>{
+        const osc=this.context.createOscillator(), lg=this.context.createGain();
+        osc.type=wave; osc.frequency.setValueAtTime(this.midi(midi)*mult,time); osc.detune.value=detune+det;
+        lg.gain.value=level; osc.connect(lg); lg.connect(filter); oscs.push(osc);
+        osc.start(time); osc.stop(time+duration+0.08);
+      });
+      // Vibrato خفيف للوتريات/النحاسيات في النغمات الطويلة.
+      if (duration>0.3) {
+        const lfo=this.context.createOscillator(), depth=this.context.createGain();
+        lfo.frequency.value=this.currentTrack==="olympus"?4.6:5.4; depth.gain.setValueAtTime(0,time);
+        depth.gain.linearRampToValueAtTime(5,time+Math.min(0.35,duration*0.6));
+        lfo.connect(depth); oscs.forEach((o)=>depth.connect(o.detune)); lfo.start(time); lfo.stop(time+duration+0.05);
       }
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain);
-      gain.connect(this.gameGain);
-
-      const voice = { oscillator, gain, long };
-      this.activeVoices.add(voice);
-      if (long) this.longVoices.add(voice);
-      oscillator.addEventListener("ended", () => {
-        this.activeVoices.delete(voice);
-        this.longVoices.delete(voice);
-        try { oscillator.disconnect(); gain.disconnect(); } catch (_) {}
-      }, { once: true });
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.03);
-    } catch (error) {
-      console.warn("تعذر توليد مؤثر صوتي.", error);
-    }
+      const voice={oscillator:oscs[0],gain}; this.musicVoices.add(voice);
+      oscs[0].addEventListener("ended",()=>{this.musicVoices.delete(voice);try{filter.disconnect();gain.disconnect();}catch(_){}},{once:true});
+    } catch (_) {}
   }
-
-  async play(kind) {
-    if (!this.enabled) return;
-    const ready = await this.ensure();
-    if (!ready) return;
-
-    const sequences = {
-      click: [{ frequency: 620, duration: 0.07, type: "triangle", volume: 0.1 }],
-      chip: [
-        { frequency: 920, duration: 0.06, type: "square", volume: 0.055 },
-        { frequency: 1320, duration: 0.08, type: "triangle", volume: 0.09, delay: 0.045 }
-      ],
-      spin: [{ frequency: 220, endFrequency: 760, duration: 0.42, type: "sawtooth", volume: 0.055, long: true }],
-      tick: [{ frequency: 780, duration: 0.035, type: "square", volume: 0.035 }],
-      reelStop: [{ frequency: 180, endFrequency: 90, duration: 0.11, type: "triangle", volume: 0.16 }],
-      lose: [
-        { frequency: 330, duration: 0.16, type: "triangle", volume: 0.11 },
-        { frequency: 247, duration: 0.22, type: "triangle", volume: 0.1, delay: 0.13 }
-      ],
-      win: [523, 659, 784, 1047].map((frequency, index) => ({
-        frequency, duration: 0.2, type: "triangle", volume: 0.14, delay: index * 0.09, long: index === 0
-      })),
-      bigWin: [392, 523, 659, 784, 1047, 1319, 1568].map((frequency, index) => ({
-        frequency, duration: 0.34, type: index % 2 ? "triangle" : "sine", volume: 0.16, delay: index * 0.11, long: index === 0
-      })),
-      gift: [880, 1109, 1319, 1760, 1319, 1760].map((frequency, index) => ({
-        frequency, duration: 0.3, type: "sine", volume: 0.13, delay: index * 0.12, long: index === 0
-      })),
-      thunder: [
-        { frequency: 95, endFrequency: 45, duration: 0.55, type: "sawtooth", volume: 0.16, long: true },
-        { frequency: 1240, endFrequency: 320, duration: 0.28, type: "square", volume: 0.045, delay: 0.03 }
-      ]
+  drum(kind,time,volume) {
+    if (!this.context) return;
+    if (kind==="kick") {
+      const osc=this.context.createOscillator(), gain=this.context.createGain();
+      osc.type="sine"; osc.frequency.setValueAtTime(this.currentTrack==="luckyFruit"?150:118,time);
+      osc.frequency.exponentialRampToValueAtTime(42,time+0.16);
+      gain.gain.setValueAtTime(volume,time); gain.gain.exponentialRampToValueAtTime(0.0001,time+0.2);
+      osc.connect(gain); gain.connect(this.musicBus); osc.start(time); osc.stop(time+0.22); return;
+    }
+    const src=this.context.createBufferSource(); src.buffer=this.noiseBuffer;
+    const filter=this.context.createBiquadFilter(), gain=this.context.createGain();
+    filter.type=kind==="hat"?"highpass":"bandpass"; filter.frequency.value=kind==="hat"?7200:kind==="clap"?1500:1900; filter.Q.value=kind==="clap"?1.6:0.8;
+    const dur=kind==="hat"?0.045:kind==="clap"?0.13:0.11;
+    gain.gain.setValueAtTime(volume,time); gain.gain.exponentialRampToValueAtTime(0.0001,time+dur);
+    src.connect(filter); filter.connect(gain); gain.connect(this.musicBus); src.start(time,Math.random()); src.stop(time+dur+0.02);
+    if (kind==="clap") [0.018,0.036].forEach((d)=>this.drum("snare",time+d,volume*0.45));
+  }
+  stopVoice(voice) {
+    if(!voice) return;
+    try { const now=this.context?this.context.currentTime:0;
+      voice.gain.gain.cancelScheduledValues(now); voice.gain.gain.setTargetAtTime(0.0001,now,0.015);
+      voice.oscillator.stop(now+0.06);
+    } catch(_){}
+    this.activeVoices.delete(voice); this.longVoices.delete(voice);
+  }
+  stopLongVoices(){ [...this.longVoices].forEach((v)=>this.stopVoice(v)); }
+  async suspendForHiddenPage(){
+    this.musicWasPlaying=Boolean(this.schedulerTimer)||this.musicWasPlaying;
+    this.stopScheduler(); this.stopLongVoices();
+    if(!this.context||this.context.state!=="running")return;
+    try{ await this.context.suspend(); this.resumeOnInteraction=true; this.setStatus("الصوت متوقف مؤقتاً"); }catch(_){}
+  }
+  tone({frequency=440,endFrequency=null,duration=0.14,type="sine",volume=0.16,delay=0,long=false,filterFrequency=5200}={}) {
+    if(!this.enabled||!this.sfxEnabled||!this.context||this.context.state!=="running"||!this.sfxBus)return;
+    if(long)this.stopLongVoices();
+    if(this.activeVoices.size>=18)this.stopVoice(this.activeVoices.values().next().value);
+    try{
+      const start=this.context.currentTime+Math.max(0,delay);
+      const oscillator=this.context.createOscillator(),gain=this.context.createGain(),filter=this.context.createBiquadFilter();
+      oscillator.type=type; oscillator.frequency.setValueAtTime(Math.max(30,frequency),start);
+      if(endFrequency)oscillator.frequency.exponentialRampToValueAtTime(Math.max(30,endFrequency),start+duration);
+      filter.type="lowpass"; filter.Q.value=0.7;
+      filter.frequency.setValueAtTime(filterFrequency*0.62,start);
+      filter.frequency.exponentialRampToValueAtTime(filterFrequency,start+Math.min(0.09,duration*0.45));
+      filter.frequency.exponentialRampToValueAtTime(filterFrequency*0.55,start+duration);
+      gain.gain.setValueAtTime(0.0001,start); gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,volume),start+0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+      oscillator.connect(filter); filter.connect(gain); gain.connect(this.sfxBus);
+      const harmonic=this.context.createOscillator(), harmonicGain=this.context.createGain();
+      harmonic.type="sine"; harmonic.frequency.setValueAtTime(Math.max(60,frequency*2),start);
+      if(endFrequency)harmonic.frequency.exponentialRampToValueAtTime(Math.max(60,endFrequency*2),start+duration);
+      harmonicGain.gain.value=0.16; harmonic.connect(harmonicGain); harmonicGain.connect(filter);
+      harmonic.start(start); harmonic.stop(start+duration+0.03);
+      const voice={oscillator,gain,long}; this.activeVoices.add(voice); if(long)this.longVoices.add(voice);
+      oscillator.addEventListener("ended",()=>{this.activeVoices.delete(voice);this.longVoices.delete(voice);
+        try{oscillator.disconnect();filter.disconnect();gain.disconnect();}catch(_){}},{once:true});
+      oscillator.start(start); oscillator.stop(start+duration+0.03);
+    }catch(_){}
+  }
+  noiseSfx({duration=0.25,volume=0.12,delay=0,frequency=1200,type="bandpass",long=false}={}) {
+    if(!this.enabled||!this.sfxEnabled||!this.context||this.context.state!=="running")return;
+    if(long)this.stopLongVoices();
+    try{
+      const start=this.context.currentTime+delay,src=this.context.createBufferSource(),filter=this.context.createBiquadFilter(),gain=this.context.createGain();
+      src.buffer=this.noiseBuffer; filter.type=type; filter.frequency.setValueAtTime(frequency,start);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(80,frequency*0.42),start+duration); filter.Q.value=0.8;
+      gain.gain.setValueAtTime(0.0001,start); gain.gain.exponentialRampToValueAtTime(volume,start+0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
+      src.connect(filter);filter.connect(gain);gain.connect(this.sfxBus);src.start(start,Math.random());src.stop(start+duration+0.02);
+    }catch(_){}
+  }
+  async play(kind, game=this.currentGame) {
+    if(!this.enabled||!this.sfxEnabled||this.isGameMuted(game))return;
+    const ready=await this.ensure(); if(!ready||this.isGameMuted(game))return;
+    const palettes={
+      olympus:{wave:"sawtooth",base:392,filter:2600}, fruitParty:{wave:"sine",base:659,filter:5200},
+      luckyFruit:{wave:"square",base:440,filter:2100}, classic777:{wave:"triangle",base:523,filter:4200}
     };
-    (sequences[kind] || sequences.click).forEach((note) => this.tone(note));
+    const p=palettes[game]||palettes.olympus;
+    const seq=(notes,type=p.wave,vol=0.13,step=0.09,dur=0.24)=>notes.forEach((f,i)=>this.tone({frequency:f,duration:dur,type,volume:vol,delay:i*step,filterFrequency:p.filter,long:i===0}));
+    if(kind==="click")return this.tone({frequency:620,duration:0.07,type:"triangle",volume:0.09});
+    if(kind==="chip")return seq([920,1320],"triangle",0.08,0.045,0.09);
+    if(kind==="tick"||kind==="lightTick"||kind==="wheelTick"){
+      const f=game==="olympus"?520:game==="fruitParty"?980:game==="luckyFruit"?740:860;
+      return this.tone({frequency:f,duration:0.035,type:game==="luckyFruit"?"square":"triangle",volume:0.045,filterFrequency:p.filter});
+    }
+    if(kind==="countdown")return seq(game==="fruitParty"?[784,988,1175]:[523,659,784],p.wave,0.1,0.11,0.14);
+    if(kind==="spin"){
+      if(game==="olympus"){this.noiseSfx({duration:0.7,volume:0.08,frequency:700,long:true});seq([196,262,392,523],"sawtooth",0.07,0.12,0.42);}
+      else if(game==="fruitParty")seq([523,659,784,1047,1319],"sine",0.09,0.07,0.2);
+      else if(game==="luckyFruit"){this.noiseSfx({duration:0.55,volume:0.055,frequency:1600,long:true});seq([440,466,523,622],"square",0.055,0.1,0.24);}
+      else {this.noiseSfx({duration:0.8,volume:0.045,frequency:2600,type:"highpass",long:true});seq([392,523,659],"triangle",0.08,0.13,0.3);}
+      return;
+    }
+    if(kind==="reelStop"){
+      this.tone({frequency:game==="classic777"?150:190,endFrequency:75,duration:0.14,type:"triangle",volume:0.17});
+      this.noiseSfx({duration:0.09,volume:0.07,frequency:900}); return;
+    }
+    if(kind==="explosion"){this.noiseSfx({duration:0.5,volume:0.18,frequency:520,type:"lowpass",long:true});
+      this.tone({frequency:120,endFrequency:42,duration:0.45,type:"sine",volume:0.2});return;}
+    if(kind==="thunder"){this.noiseSfx({duration:0.75,volume:0.16,frequency:420,type:"lowpass",long:true});
+      seq([98,147,196],"sawtooth",0.1,0.05,0.55);return;}
+    if(kind==="coin"||kind==="coinRain"){
+      const n=kind==="coinRain"?14:5;
+      for(let i=0;i<n;i+=1)this.tone({frequency:1180+((i*173)%760),duration:0.12,type:"triangle",volume:0.055,delay:i*0.045,filterFrequency:6500});
+      return;
+    }
+    if(kind==="lose"){
+      if(game==="olympus")seq([330,262,196],"sawtooth",0.08,0.16,0.3);
+      else if(game==="fruitParty")seq([659,587,523],"sine",0.08,0.13,0.22);
+      else if(game==="luckyFruit")seq([440,415,349],"square",0.055,0.15,0.24);
+      else seq([392,330,262],"triangle",0.09,0.15,0.28);
+      return;
+    }
+    if(kind==="gift"){seq([880,1109,1319,1760,1568,2093],"sine",0.12,0.11,0.34);this.play("coinRain",game);return;}
+    if(kind==="jackpot"){seq([523,659,784,1047,784,1047,1319,1568,2093],"triangle",0.14,0.1,0.36);this.play("coinRain",game);return;}
+    if(kind==="bigWin"){
+      if(game==="olympus"){seq([392,523,659,784,1047,1319],"sawtooth",0.11,0.12,0.42);this.play("thunder",game);}
+      else if(game==="fruitParty")seq([659,784,988,1175,1319,1568,1760],"sine",0.12,0.075,0.26);
+      else if(game==="luckyFruit")seq([440,523,622,740,880,1047],"square",0.08,0.1,0.3);
+      else seq([523,659,784,1047,1319,1568],"triangle",0.13,0.1,0.34);
+      this.play("coinRain",game);return;
+    }
+    // win
+    if(game==="olympus")seq([523,659,784,1047],"sawtooth",0.1,0.1,0.34);
+    else if(game==="fruitParty")seq([784,988,1175,1568],"sine",0.11,0.07,0.22);
+    else if(game==="luckyFruit")seq([523,622,740,880],"square",0.07,0.09,0.24);
+    else seq([659,784,1047,1319],"triangle",0.12,0.09,0.28);
+  }
+  celebrate(game=this.currentGame,big=false){
+    this.setIntensity(big?0.98:0.78,big?4200:2600);
+    this.play(big?"bigWin":"win",game);
   }
 }
 
@@ -229,7 +421,9 @@ const $ = (selector) => document.querySelector(selector);
 const elements = {
   balance: $("#balanceValue"), dailyCoins: $("#dailyCoinsButton"),
   soundToggle: $("#soundToggleButton"), soundIcon: $("#soundToggleIcon"), soundText: $("#soundToggleText"),
-  volume: $("#gameVolume"), audioStatus: $("#audioStatus"),
+  volume: $("#gameVolume"), musicVolume: $("#musicVolume"), musicToggle: $("#musicToggleButton"),
+  musicToggleText: $("#musicToggleText"), sfxToggle: $("#sfxToggleButton"), sfxToggleText: $("#sfxToggleText"),
+  audioStatus: $("#audioStatus"),
   seats: $("#seatsGrid"), giftButton: $("#giftButton"), giftOverlay: $("#giftOverlay"),
   raiseHand: $("#raiseHandButton"), micStatus: $("#micStatus"), micLevel: $("#micLevelBar"),
   micStart: $("#micStartButton"), micMute: $("#micMuteButton"), micStop: $("#micStopButton"),
@@ -369,20 +563,52 @@ function avatarSvg(seed = 0, empty = false) {
     <ellipse cx="48" cy="34" rx="10" ry="6" fill="#fff" opacity=".42" transform="rotate(-24 48 34)"/>
     <path d="M42 86q18 12 36 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg>`;
 }
-function burstParticles(panel) {
-  if (!panel) return;
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionWait = (ms) => wait(prefersReducedMotion ? Math.min(ms, 90) : ms);
+function burstParticles(panel, count = 42) {
+  if (!panel || prefersReducedMotion) return;
   const wrap = document.createElement("div"); wrap.className = "win-particles";
   const colors = ["#ffe28a","#f6c453","#b79cff","#67e8f9","#ff8ac2","#6ee7c8"];
-  for (let i = 0; i < 34; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const p = document.createElement("i");
-    p.style.setProperty("--x", `${(Math.random() - .5) * 560}px`);
-    p.style.setProperty("--y", `${-80 - Math.random() * 300}px`);
-    p.style.setProperty("--r", `${(Math.random() - .5) * 720}deg`);
+    p.style.setProperty("--x", `${(Math.random() - .5) * 620}px`);
+    p.style.setProperty("--y", `${-90 - Math.random() * 360}px`);
+    p.style.setProperty("--r", `${(Math.random() - .5) * 900}deg`);
     p.style.setProperty("--p", colors[i % colors.length]);
-    p.style.animationDelay = `${Math.random() * .12}s`;
+    p.style.animationDelay = `${Math.random() * .16}s`;
     wrap.append(p);
   }
-  panel.append(wrap); window.setTimeout(() => wrap.remove(), 1300);
+  panel.append(wrap); window.setTimeout(() => wrap.remove(), 1500);
+}
+function coinRain(panel, count = 26) {
+  if (!panel || prefersReducedMotion) return;
+  const wrap=document.createElement("div"); wrap.className="coin-rain";
+  for(let i=0;i<count;i+=1){ const c=document.createElement("i"); c.innerHTML=symbolArt("coin");
+    c.style.left=`${4+Math.random()*92}%`; c.style.animationDelay=`${Math.random()*0.55}s`;
+    c.style.setProperty("--drift",`${(Math.random()-.5)*130}px`); c.style.setProperty("--spin",`${360+Math.random()*720}deg`);
+    wrap.append(c); }
+  panel.append(wrap); window.setTimeout(()=>wrap.remove(),2400);
+}
+function panelFlash(panel, kind="win") {
+  if(!panel) return; panel.classList.remove("flash-win","flash-thunder","shake");
+  void panel.offsetWidth; panel.classList.add(kind==="thunder"?"flash-thunder":"flash-win");
+  if(kind==="thunder" && !prefersReducedMotion) panel.classList.add("shake");
+  window.setTimeout(()=>panel.classList.remove("flash-win","flash-thunder","shake"),900);
+}
+function showWinBanner(panel, amount, label="فوز") {
+  if(!panel || !(amount>0)) return;
+  panel.querySelector(".win-banner")?.remove();
+  const banner=document.createElement("div"); banner.className="win-banner";
+  banner.innerHTML=`<small>${label}</small><strong>0</strong><span>عملة</span>`; panel.append(banner);
+  const value=banner.querySelector("strong"), started=performance.now(), duration=prefersReducedMotion?1:1050;
+  const tick=(now)=>{ const t=Math.min(1,(now-started)/duration), eased=1-Math.pow(1-t,3);
+    value.textContent=formatCoins(amount*eased); if(t<1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); window.setTimeout(()=>banner.remove(),2600);
+}
+function celebratePanel(panel, game, amount, big=false, label="فوز") {
+  panelFlash(panel, game==="olympus"&&big?"thunder":"win");
+  burstParticles(panel,big?64:40); coinRain(panel,big?38:22); showWinBanner(panel,amount,label);
+  audio.celebrate(game,big);
 }
 
 const audio = new DreamAudioEngine(elements.audioStatus);
@@ -650,6 +876,8 @@ function renderActiveRoom() {
   elements.chatRoomName.textContent = room.name;
   elements.activeRoomGameLabel.textContent = room.name;
   renderRooms(); renderSeats(); renderChat(); fillRoomSettings(); saveRooms();
+  const roomSection=document.querySelector("#room");
+  if(roomSection && !prefersReducedMotion){ roomSection.classList.remove("room-enter"); void roomSection.offsetWidth; roomSection.classList.add("room-enter"); }
 }
 async function selectRoom(roomId, viaInvite = false) {
   const room = roomState.rooms.find((item) => item.id === roomId);
@@ -768,7 +996,10 @@ elements.giftButton.addEventListener("click", async () => {
   busy.gift = true; elements.giftButton.disabled = true;
   elements.giftOverlay.hidden = false; elements.giftOverlay.setAttribute("aria-hidden", "false");
   addChat("Dream", "أرسلت هدية أميرة النجوم إلى الغرفة", true);
-  audio.play("gift"); await wait(3850);
+  elements.giftOverlay.classList.add("gift-celebrating");
+  burstParticles(elements.giftOverlay,72); coinRain(elements.giftOverlay,34);
+  audio.setIntensity(0.92,4200); audio.play("gift"); await motionWait(3850);
+  elements.giftOverlay.classList.remove("gift-celebrating");
   elements.giftOverlay.hidden = true; elements.giftOverlay.setAttribute("aria-hidden", "true");
   elements.giftButton.disabled = false; busy.gift = false;
 });
@@ -828,7 +1059,7 @@ async function startMicrophone() {
     microphone.analyser.fftSize = 1024;
     microphone.analyser.smoothingTimeConstant = 0.72;
     microphone.source.connect(microphone.analyser); // لا نصل الميك بالسماعة حتى لا يحدث صدى.
-    microphone.muted = false;
+    microphone.muted = false; audio.setDucked(true);
     setMicButtons(true);
     elements.micStatus.textContent = "الميك يعمل للاختبار المحلي فقط، وصوتك لا يُرسل لأي شخص.";
     addChat("Dream", "بدأت اختبار الميكروفون محلياً", true);
@@ -856,9 +1087,11 @@ function stopMicrophone(announce = true) {
   microphone.stream = null;
   microphone.source = null;
   microphone.analyser = null;
-  microphone.muted = false;
+  microphone.muted = false; audio.setDucked(false);
   elements.micLevel.style.width = "0%";
   setMicButtons(false);
+renderAudioControls();
+audio.setCurrentGame("olympus");
   elements.micStatus.textContent = "الميك مغلق. لن يعمل إلا إذا ضغطت الزر.";
   if (announce) addChat("Dream", "أوقفت اختبار الميكروفون.", true);
 }
@@ -869,6 +1102,7 @@ elements.micMute.addEventListener("click", () => {
   if (!microphone.stream) return;
   microphone.muted = !microphone.muted;
   microphone.stream.getAudioTracks().forEach((track) => { track.enabled = !microphone.muted; });
+  audio.setDucked(!microphone.muted);
   setMicButtons(true);
   elements.micStatus.textContent = microphone.muted ? "الميك مكتوم مؤقتاً." : "الميك يعمل للاختبار المحلي فقط.";
   if (!microphone.muted) audio.play("click");
@@ -901,25 +1135,60 @@ document.querySelectorAll("[data-game-tab]").forEach((tab) => {
       const active = panel.dataset.gamePanel === tab.dataset.gameTab;
       panel.classList.toggle("active", active);
       panel.hidden = !active;
+      if(active && !prefersReducedMotion){ panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
     });
-    audio.play("click");
+    audio.setCurrentGame(tab.dataset.gameTab); audio.setIntensity(0.34,1800);
+    audio.play("click", tab.dataset.gameTab);
   });
 });
 
+function renderAudioControls() {
+  elements.soundToggle.setAttribute("aria-pressed", String(audio.enabled));
+  elements.soundIcon.innerHTML = `<svg aria-hidden="true"><use href="#icon-${audio.enabled ? "sound" : "mute"}"/></svg>`;
+  elements.soundText.textContent = audio.enabled ? "الصوت العام يعمل" : "الصوت العام مكتوم";
+  elements.musicToggle.setAttribute("aria-pressed", String(audio.musicEnabled));
+  elements.musicToggle.classList.toggle("is-muted", !audio.musicEnabled);
+  elements.musicToggleText.textContent = audio.musicEnabled ? "الموسيقى تعمل" : "الموسيقى مكتومة";
+  elements.sfxToggle.setAttribute("aria-pressed", String(audio.sfxEnabled));
+  elements.sfxToggle.classList.toggle("is-muted", !audio.sfxEnabled);
+  elements.sfxToggleText.textContent = audio.sfxEnabled ? "المؤثرات تعمل" : "المؤثرات مكتومة";
+  elements.volume.value = String(Math.round(audio.volume*100));
+  elements.musicVolume.value = String(Math.round(audio.musicVolume*100));
+  document.querySelectorAll("[data-game-sound]").forEach((button)=>{
+    const muted=audio.isGameMuted(button.dataset.gameSound);
+    button.setAttribute("aria-pressed", String(!muted));
+    button.classList.toggle("is-muted", muted);
+    button.innerHTML=`<svg aria-hidden="true"><use href="#icon-${muted?"mute":"sound"}"/></svg><span>${muted?"صوت اللعبة مكتوم":"صوت اللعبة يعمل"}</span>`;
+    button.setAttribute("aria-label", muted?"تشغيل صوت هذه اللعبة":"كتم صوت هذه اللعبة");
+  });
+}
 elements.soundToggle.addEventListener("click", async () => {
-  const next = !audio.enabled;
-  audio.setEnabled(next);
-  elements.soundToggle.setAttribute("aria-pressed", String(next));
-  elements.soundIcon.innerHTML = `<svg aria-hidden="true"><use href="#icon-${next ? "sound" : "mute"}"/></svg>`;
-  elements.soundText.textContent = next ? "صوت الألعاب يعمل" : "صوت الألعاب مكتوم";
-  if (next) {
-    await audio.ensure();
-    audio.play("chip");
-  }
+  audio.setEnabled(!audio.enabled); renderAudioControls();
+  if (audio.enabled) { await audio.ensure(); audio.play("chip"); }
 });
-
+elements.musicToggle.addEventListener("click", async () => {
+  audio.setMusicEnabled(!audio.musicEnabled); renderAudioControls();
+  if (audio.musicEnabled) await audio.ensure();
+});
+elements.sfxToggle.addEventListener("click", async () => {
+  audio.setSfxEnabled(!audio.sfxEnabled); renderAudioControls();
+  if (audio.sfxEnabled) { await audio.ensure(); audio.play("chip"); }
+});
+document.querySelectorAll("[data-game-sound]").forEach((button)=>{
+  button.addEventListener("click", async (event)=>{
+    event.stopPropagation();
+    const game=button.dataset.gameSound, muted=!audio.isGameMuted(game);
+    audio.setGameMuted(game,muted); renderAudioControls();
+    if(!muted){ await audio.ensure(); audio.play("chip",game); showToast("تم تشغيل صوت هذه اللعبة"); }
+    else showToast("تم كتم موسيقى ومؤثرات هذه اللعبة فقط");
+  });
+});
 elements.volume.addEventListener("input", async () => {
   audio.setVolume(Number(elements.volume.value) / 100);
+  if (audio.enabled && !audio.context) await audio.ensure();
+});
+elements.musicVolume.addEventListener("input", async () => {
+  audio.setMusicVolume(Number(elements.musicVolume.value) / 100);
   if (audio.enabled && !audio.context) await audio.ensure();
 });
 
@@ -979,13 +1248,15 @@ function randomOlympusGrid() {
   return Array.from({ length: 30 }, randomOlympusCell);
 }
 
-function renderOlympus(grid, winningIndexes = new Set()) {
+function renderOlympus(grid, winningIndexes = new Set(), mode = "drop") {
   elements.olympusGrid.replaceChildren();
   grid.forEach((cell, index) => {
-    const div = document.createElement("div");
-    div.className = `olympus-cell${cell.type === "scatter" ? " scatter" : ""}${cell.type === "orb" ? " orb" : ""}${winningIndexes.has(index) ? " win" : ""}`;
-    div.innerHTML = cell.type === "orb" ? `${symbolArt("orb", "orb-art")}<span class="orb-value">${cell.icon}</span>` : olympusSvg(cell.icon);
-    div.setAttribute("aria-label", cell.type === "orb" ? `مضاعف ${cell.value}` : cell.id);
+    const col=index%6,row=Math.floor(index/6),div=document.createElement("div");
+    div.className=`olympus-cell ${mode}${cell.type==="scatter"?" scatter":""}${cell.type==="orb"?" orb":""}${winningIndexes.has(index)?" win":""}`;
+    div.style.setProperty("--drop",`${(5-row)*58+70}px`);
+    div.style.animationDelay=`${prefersReducedMotion?0:col*45+row*18}ms`;
+    div.innerHTML=cell.type==="orb"?`${symbolArt("orb","orb-art")}<span class="orb-value">${cell.icon}</span>`:olympusSvg(cell.icon);
+    div.setAttribute("aria-label",cell.type==="orb"?`مضاعف ${cell.value}`:cell.id);
     elements.olympusGrid.append(div);
   });
 }
@@ -1039,13 +1310,14 @@ async function playOlympus() {
   busy.olympus = true;
   elements.olympusSpin.disabled = true;
   renderWallet();
-  audio.play("spin");
+  audio.setCurrentGame("olympus"); audio.setIntensity(usingFreeSpin?0.82:0.68,3600); audio.play("spin","olympus");
+  document.querySelector("#panel-olympus")?.classList.add("is-playing");
   elements.olympusMessage.textContent = usingFreeSpin ? "لفة مجانية... البرق يقترب" : "تدور بوابة أوليمبوس...";
 
   let grid = randomOlympusGrid();
   const scatterCount = grid.filter((cell) => cell.type === "scatter").length;
-  renderOlympus(grid);
-  await wait(520);
+  renderOlympus(grid,new Set(),"drop");
+  await motionWait(760);
 
   let baseWin = 0;
   let cascadeCount = 0;
@@ -1065,13 +1337,19 @@ async function playOlympus() {
     baseWin += stepWin;
     const currentOrbs = grid.filter((cell) => cell.type === "orb").reduce((sum, cell) => sum + cell.value, 0);
     if (currentOrbs) orbMultiplier = Math.max(orbMultiplier, currentOrbs);
-    renderOlympus(grid, result.winningIndexes);
+    renderOlympus(grid, result.winningIndexes, "win");
     elements.olympusMessage.textContent = `تتابع ${cascadeCount}: ${result.winningSymbols.join(" + ")} = ${formatCoins(stepWin)} عملة`;
-    audio.play(cascadeCount > 1 ? "bigWin" : "win");
-    await wait(650);
+    audio.setIntensity(Math.min(0.98,0.72+cascadeCount*0.08),2400);
+    audio.play(cascadeCount > 1 ? "bigWin" : "win","olympus");
+    burstParticles(document.querySelector("#panel-olympus"),34+cascadeCount*10);
+    await motionWait(620);
+    elements.olympusGrid.querySelectorAll(".olympus-cell.win").forEach((cell)=>cell.classList.add("exploding"));
+    audio.play("explosion","olympus"); panelFlash(document.querySelector("#panel-olympus"),"thunder");
+    await motionWait(360);
     grid = cascadeOlympus(grid, result.winningIndexes);
-    renderOlympus(grid);
-    await wait(380);
+    renderOlympus(grid,new Set(),"cascade");
+    audio.play("lightTick","olympus");
+    await motionWait(560);
   }
 
   let finalWin = baseWin;
@@ -1080,12 +1358,12 @@ async function playOlympus() {
       state.olympusTotalMultiplier += orbMultiplier;
       finalWin = baseWin * state.olympusTotalMultiplier;
       elements.olympusMessage.textContent = `كرة مضاعفة +×${orbMultiplier}! المضاعف الكلي ×${state.olympusTotalMultiplier}`;
-      audio.play("thunder");
+      audio.play("thunder","olympus"); panelFlash(document.querySelector("#panel-olympus"),"thunder");
       await wait(650);
     } else {
       finalWin = baseWin * orbMultiplier;
       elements.olympusMessage.textContent = `مضاعف أوليمبوس ×${orbMultiplier} رفع الفوز!`;
-      audio.play("thunder");
+      audio.play("thunder","olympus"); panelFlash(document.querySelector("#panel-olympus"),"thunder");
       await wait(650);
     }
   } else if (usingFreeSpin && baseWin > 0 && state.olympusTotalMultiplier > 1) {
@@ -1097,7 +1375,7 @@ async function playOlympus() {
     state.olympusFreeSpins += awarded;
     if (!usingFreeSpin) state.olympusTotalMultiplier = 1;
     elements.olympusMessage.textContent = `${scatterCount} رموز خاصة! ربحت ${awarded} لفات مجانية.`;
-    audio.play("bigWin");
+    audio.celebrate("olympus",true);
   }
 
   if (!usingFreeSpin && state.olympusFreeSpins === 0) state.olympusTotalMultiplier = 1;
@@ -1110,17 +1388,18 @@ async function playOlympus() {
     if (scatterCount < 4) {
       elements.olympusMessage.textContent = `فزت بـ ${formatCoins(finalWin)} عملة${cascadeCount ? ` بعد ${cascadeCount} تتابع` : ""}.`;
     }
-    audio.play(finalWin >= bet * 25 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-olympus"));
+    celebratePanel(document.querySelector("#panel-olympus"),"olympus",finalWin,finalWin>=bet*25||scatterCount>=4,scatterCount>=4?"لفات مجانية":"فوز أوليمبوس");
     addChat("Dream", `فاز لاعب بـ ${formatCoins(finalWin)} عملة في أوليمبوس`, true);
   } else {
     if (scatterCount < 4) elements.olympusMessage.textContent = "لا فوز هذه المرة. جرّب تدويرة أخرى.";
-    audio.play("lose");
+    audio.play("lose","olympus"); audio.setIntensity(0.3,1200);
     addHistory("أوليمبوس بلا فوز", 0);
   }
 
   renderWallet();
   elements.olympusSpin.textContent = state.olympusFreeSpins > 0 ? `لفة مجانية (${state.olympusFreeSpins})` : "تدوير";
   elements.olympusSpin.disabled = false;
+  document.querySelector("#panel-olympus")?.classList.remove("is-playing");
   busy.olympus = false;
 }
 
@@ -1203,18 +1482,20 @@ async function playFruitParty() {
     if (randomInt(100) < 72) botBets[fruit.id] = BET_OPTIONS[randomInt(BET_OPTIONS.length)] * (1 + randomInt(4));
   });
   renderFruitParty(-1, null, botBets);
-  audio.play("chip");
+  audio.setCurrentGame("fruitParty"); audio.setIntensity(0.58,12000); audio.play("chip","fruitParty");
+  document.querySelector("#panel-fruitParty")?.classList.add("is-playing");
 
   for (let seconds = 10; seconds >= 1; seconds -= 1) {
     elements.fruitTimer.textContent = `${seconds} ث`;
     elements.fruitMessage.textContent = `الرهانات مفتوحة... الجولة تبدأ بعد ${seconds} ثوانٍ`;
-    if (seconds <= 3) audio.play("tick");
-    await wait(1000);
+    elements.fruitTimer.classList.toggle("urgent",seconds<=3);
+    if (seconds <= 3) { audio.play("countdown","fruitParty"); audio.setIntensity(0.86,4200); }
+    await motionWait(1000);
   }
 
   elements.fruitTimer.textContent = "يدور";
   elements.fruitMessage.textContent = "الضوء يدور حول الفواكه...";
-  audio.play("spin");
+  audio.play("spin","fruitParty"); audio.setIntensity(0.92,5200);
 
   const winner = weightedPick(fruitPartyFruits.map((fruit) => ({
     ...fruit,
@@ -1223,12 +1504,13 @@ async function playFruitParty() {
   const winnerIndex = fruitPartyFruits.findIndex((fruit) => fruit.id === winner.id);
   const steps = 30 + randomInt(9);
   const startIndex = ((winnerIndex - (steps % 8)) + 8) % 8;
+  const tiles=[...elements.fruitGrid.querySelectorAll(".fruit-tile")];
   for (let step = 0; step <= steps; step += 1) {
     const index = (startIndex + step) % 8;
-    renderFruitParty(index, null, botBets);
-    if (step % 3 === 0) audio.play("tick");
+    tiles.forEach((tile,i)=>tile.classList.toggle("light",i===index));
+    audio.play("lightTick","fruitParty");
     const progress = step / steps;
-    await wait(55 + Math.pow(progress, 2.4) * 260);
+    await motionWait(48 + Math.pow(progress, 2.7) * 330);
   }
 
   renderFruitParty(winnerIndex, winner.id, botBets);
@@ -1238,15 +1520,17 @@ async function playFruitParty() {
     const prize = betPerFruit * winner.multiplier;
     credit(prize, `فوز حفلة الفواكه ${winner.name}`);
     elements.fruitMessage.textContent = `${winner.name} فازت! ربحت ${formatCoins(prize)} عملة ×${winner.multiplier}.`;
-    audio.play(prize >= totalBet * 5 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-fruitParty"));
+    celebratePanel(document.querySelector("#panel-fruitParty"),"fruitParty",prize,prize>=totalBet*5,"حفلة الفواكه");
     addChat("Dream", `حفلة الفواكه وقفت على ${winner.name}`, true);
   } else {
     elements.fruitMessage.textContent = `${winner.name} هي النتيجة. ما كانتش ضمن اختياراتك.`;
-    audio.play("lose");
+    audio.play("lose","fruitParty"); audio.setIntensity(0.34,1400);
     addHistory(`حفلة الفواكه: ${winner.name}`, 0);
   }
 
-  await wait(900);
+  await motionWait(1100);
+  document.querySelector("#panel-fruitParty")?.classList.remove("is-playing");
+  elements.fruitTimer.classList.remove("urgent");
   busy.fruitParty = false;
   elements.fruitStart.disabled = false;
   elements.fruitTimer.textContent = "جاهز";
@@ -1288,7 +1572,8 @@ async function playLuckyFruit() {
   busy.luckyFruit = true;
   elements.luckySpin.disabled = true;
   elements.luckyMessage.textContent = "العجلة تدور...";
-  audio.play("spin");
+  audio.setCurrentGame("luckyFruit"); audio.setIntensity(0.88,5200); audio.play("spin","luckyFruit");
+  document.querySelector("#panel-luckyFruit")?.classList.add("is-playing");
 
   const resultId = weightedPick([
     { id: "watermelon", weight: 42 },
@@ -1300,10 +1585,29 @@ async function playLuckyFruit() {
   const currentMod = ((luckyRotation % 360) + 360) % 360;
   const desiredMod = (360 - segmentIndex * 45) % 360;
   const delta = ((desiredMod - currentMod) + 360) % 360;
-  luckyRotation += 5 * 360 + delta;
-  elements.luckyWheel.style.transform = `rotate(${luckyRotation}deg)`;
-  await wait(3500);
-  audio.play("reelStop");
+  const fromRotation=luckyRotation;
+  luckyRotation += 6 * 360 + delta;
+  const wheel=elements.luckyWheel, pointer=document.querySelector(".wheel-pointer");
+  wheel.classList.add("wheel-spinning");
+  const duration=prefersReducedMotion?350:4300, started=performance.now();
+  let lastSegment=Math.floor(fromRotation/45);
+  await new Promise((resolve)=>{
+    const frame=(now)=>{
+      const t=Math.min(1,(now-started)/duration);
+      const eased=1-Math.pow(1-t,4.2); // تسارع سريع ثم تباطؤ طويل مشوّق
+      const angle=fromRotation+(luckyRotation-fromRotation)*eased;
+      wheel.style.transform=`rotate(${angle}deg)`;
+      const seg=Math.floor(angle/45);
+      if(seg!==lastSegment){ lastSegment=seg; audio.play("wheelTick","luckyFruit");
+        if(pointer&&!prefersReducedMotion){pointer.classList.remove("pointer-tick");void pointer.offsetWidth;pointer.classList.add("pointer-tick");} }
+      if(t<1 && document.visibilityState==="visible") requestAnimationFrame(frame); else resolve();
+    };
+    requestAnimationFrame(frame);
+  });
+  wheel.style.transform=`rotate(${luckyRotation}deg)`;
+  wheel.classList.remove("wheel-spinning");
+  audio.play("reelStop","luckyFruit");
+  await motionWait(260);
 
   const result = luckySegments[segmentIndex];
   let prize = 0;
@@ -1320,13 +1624,16 @@ async function playLuckyFruit() {
   if (prize > 0) {
     credit(prize, `فوز فاكهة الحظ ${result.label}`);
     elements.luckyMessage.textContent = `وقفت على ${result.label}${bonusText} ربحت ${formatCoins(prize)} عملة.`;
-    audio.play(result.id === "seventySeven" ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-luckyFruit"));
+    document.querySelector("#panel-luckyFruit")?.classList.toggle("jackpot-glow",result.id==="seventySeven");
+    celebratePanel(document.querySelector("#panel-luckyFruit"),"luckyFruit",prize,result.id==="seventySeven",result.id==="seventySeven"?"77 الأسطورية":"فاكهة الحظ");
   } else {
     elements.luckyMessage.textContent = `وقفت على ${result.label}. حظ أوفر في الجولة الجاية.`;
-    audio.play("lose");
+    audio.play("lose","luckyFruit"); audio.setIntensity(0.32,1400);
     addHistory(`فاكهة الحظ: ${result.label}`, 0);
   }
 
+  await motionWait(650);
+  document.querySelector("#panel-luckyFruit")?.classList.remove("is-playing","jackpot-glow");
   busy.luckyFruit = false;
   elements.luckySpin.disabled = false;
 }
@@ -1350,11 +1657,11 @@ function randomClassicSymbol() {
   return weightedPick(classicSymbols);
 }
 
-function renderClassic(grid, winning = new Set(), spinning = false) {
+function renderClassic(grid, winning = new Set(), spinning = false, landedColumns = new Set()) {
   elements.classicReels.replaceChildren();
   for (let col = 0; col < 3; col += 1) {
     const reel = document.createElement("div");
-    reel.className = `reel${spinning ? " spinning" : ""}`;
+    reel.className = `reel${spinning && !landedColumns.has(col) ? " spinning" : ""}${landedColumns.has(col) ? " landed" : ""}`;
     for (let row = 0; row < 3; row += 1) {
       const index = row * 3 + col;
       const cell = document.createElement("div");
@@ -1377,18 +1684,30 @@ async function playClassic777() {
   state.jackpot += Math.max(1, Math.round(bet * 0.02));
   renderWallet();
   elements.classicMessage.textContent = "البكرات تدور...";
-  audio.play("spin");
+  audio.setCurrentGame("classic777"); audio.setIntensity(0.82,4600); audio.play("spin","classic777");
+  document.querySelector("#panel-classic777")?.classList.add("is-playing");
 
   const finalGrid = Array.from({ length: 9 }, randomClassicSymbol);
-  const started = Date.now();
-  while (Date.now() - started < 1250) {
-    renderClassic(Array.from({ length: 9 }, randomClassicSymbol), new Set(), true);
-    audio.play("tick");
-    await wait(95);
+  const displayGrid=Array.from({length:9},randomClassicSymbol), landed=new Set();
+  const stopTimes=prefersReducedMotion?[120,220,320]:[1050,1550,2050], started=Date.now();
+  while (landed.size<3) {
+    const elapsed=Date.now()-started;
+    for(let col=0;col<3;col+=1){
+      if(landed.has(col)) continue;
+      if(elapsed>=stopTimes[col]){
+        landed.add(col);
+        for(let row=0;row<3;row+=1) displayGrid[row*3+col]=finalGrid[row*3+col];
+        renderClassic(displayGrid,new Set(),true,landed);
+        audio.play("reelStop","classic777");
+        elements.classicMessage.textContent=col<2?`وقفت البكرة ${col+1}... الباقي يدور`:"وقفت البكرات!";
+      } else {
+        for(let row=0;row<3;row+=1) displayGrid[row*3+col]=randomClassicSymbol();
+      }
+    }
+    if(landed.size<3){ renderClassic(displayGrid,new Set(),true,landed); audio.play("tick","classic777"); await motionWait(82); }
   }
-  renderClassic(finalGrid);
-  audio.play("reelStop");
-  await wait(220);
+  renderClassic(finalGrid,new Set(),false,new Set([0,1,2]));
+  await motionWait(320);
 
   const lines = [
     [0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 4, 8], [6, 4, 2]
@@ -1419,19 +1738,23 @@ async function playClassic777() {
     state.jackpot = 25000;
     credit(prize, "جاكبوت الأصلية 777");
     elements.classicMessage.textContent = `777 على الخط الأوسط! فتحت الجاكبوت وربحت ${formatCoins(prize)} عملة`;
-    audio.play("bigWin");
+    document.querySelector("#panel-classic777")?.classList.add("jackpot-glow");
+    celebratePanel(document.querySelector("#panel-classic777"),"classic777",prize,true,"الجاكبوت");
+    audio.play("jackpot","classic777");
     addChat("Dream", `انفتح جاكبوت 777 بقيمة ${formatCoins(jackpotPrize)} عملة!`, true);
   } else if (prize > 0) {
     credit(prize, "فوز الأصلية 777");
     elements.classicMessage.textContent = `خط فائز! ربحت ${formatCoins(prize)} عملة.`;
-    audio.play(prize >= bet * 20 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-classic777"));
+    celebratePanel(document.querySelector("#panel-classic777"),"classic777",prize,prize>=bet*20,"الأصلية 777");
   } else {
     elements.classicMessage.textContent = "لا خط فائز هذه المرة. الجاكبوت يكبر مع كل تدويرة.";
-    audio.play("lose");
+    audio.play("lose","classic777"); audio.setIntensity(0.32,1400);
     addHistory("الأصلية 777 بلا فوز", 0);
   }
 
   renderWallet();
+  await motionWait(650);
+  document.querySelector("#panel-classic777")?.classList.remove("is-playing","jackpot-glow");
   busy.classic777 = false;
   elements.classicSpin.disabled = false;
 }
@@ -1459,7 +1782,7 @@ document.addEventListener("visibilitychange", async () => {
 });
 window.addEventListener("pagehide", () => {
   stopMicrophone(false);
-  audio.stopLongVoices();
+  audio.stopLongVoices(); audio.stopScheduler();
   if (audio.context && audio.context.state === "running") {
     audio.context.suspend().catch(() => {});
   }

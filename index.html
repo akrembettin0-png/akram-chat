@@ -69,13 +69,13 @@
     <section class="sound-bar glass" aria-label="التحكم في الصوت">
       <button id="soundToggleButton" class="sound-toggle" type="button" aria-pressed="true">
         <span id="soundToggleIcon" class="sound-icon" aria-hidden="true"><svg><use href="#icon-sound"/></svg></span>
-        <span id="soundToggleText">صوت الألعاب يعمل</span>
+        <span id="soundToggleText">الصوت العام يعمل</span>
       </button>
-      <label class="volume-control" for="gameVolume">
-        <span>المستوى</span>
-        <input id="gameVolume" type="range" min="0" max="100" value="72" aria-label="مستوى صوت الألعاب">
-      </label>
-      <span id="audioStatus" class="audio-status" role="status">الصوت يبدأ بعد أول لمسة</span>
+      <button id="musicToggleButton" class="sound-toggle compact-toggle" type="button" aria-pressed="true"><span id="musicToggleText">الموسيقى تعمل</span></button>
+      <button id="sfxToggleButton" class="sound-toggle compact-toggle" type="button" aria-pressed="true"><span id="sfxToggleText">المؤثرات تعمل</span></button>
+      <label class="volume-control" for="musicVolume"><span>الموسيقى</span><input id="musicVolume" type="range" min="0" max="100" value="55" aria-label="مستوى الموسيقى"></label>
+      <label class="volume-control" for="gameVolume"><span>المؤثرات</span><input id="gameVolume" type="range" min="0" max="100" value="72" aria-label="مستوى مؤثرات الألعاب"></label>
+      <span id="audioStatus" class="audio-status" role="status">الموسيقى تبدأ بعد أول لمسة</span>
     </section>
 
     <section id="rooms" class="rooms-directory glass" aria-labelledby="roomsTitle">
@@ -233,6 +233,7 @@
         <div class="scene-decor" aria-hidden="true"><span class="column left"></span><span class="column right"></span><span class="lightning"></span></div>
         <div class="game-title-row">
           <div><span class="game-kicker">OLYMPUS GATE</span><h3>بوابة أوليمبوس</h3><p>شبكة 6×5 • فوز مبعثر • تتابعات ومضاعفات</p></div>
+          <button type="button" class="game-sound-toggle" data-game-sound="olympus" aria-pressed="true" aria-label="كتم صوت أوليمبوس"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
           <div class="game-stats">
             <span>لفات مجانية <strong id="olympusFreeSpins">0</strong></span>
             <span>المضاعف <strong id="olympusMultiplier">×1</strong></span>
@@ -247,6 +248,7 @@
         <div class="scene-decor" aria-hidden="true"><span class="neon-orb o1"></span><span class="neon-orb o2"></span><span class="neon-orb o3"></span></div>
         <div class="game-title-row">
           <div><span class="game-kicker">FRUIT PARTY</span><h3>حفلة الفواكه</h3><p>اختر حتى 6 فواكه — الرهان يُحسب لكل فاكهة</p></div>
+          <button type="button" class="game-sound-toggle" data-game-sound="fruitParty" aria-pressed="true" aria-label="كتم صوت حفلة الفواكه"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
           <div class="round-timer"><span>العدّاد</span><strong id="fruitPartyTimer">جاهز</strong></div>
         </div>
         <div id="fruitPartyGrid" class="fruit-party-grid" aria-label="فواكه حفلة الفواكه"></div>
@@ -257,6 +259,7 @@
       <article id="panel-luckyFruit" class="game-panel scene-lucky" data-game-panel="luckyFruit" hidden>
         <div class="game-title-row">
           <div><span class="game-kicker">LUCKY FRUIT</span><h3>فاكهة الحظ</h3><p>جولة سريعة: بطيخ ×2 • برقوق ×2 • 77 ×8</p></div>
+          <button type="button" class="game-sound-toggle" data-game-sound="luckyFruit" aria-pressed="true" aria-label="كتم صوت فاكهة الحظ"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
           <div class="game-stats"><span>اختيارك <strong id="luckyChoiceLabel">بطيخ</strong></span></div>
         </div>
         <div class="wheel-wrap">
@@ -281,6 +284,7 @@
       <article id="panel-classic777" class="game-panel scene-777" data-game-panel="classic777" hidden>
         <div class="game-title-row">
           <div><span class="game-kicker">ORIGINAL 777</span><h3>الأصلية 777</h3><p>3 بكرات • 5 خطوط فوز • جاكبوت تصاعدي</p></div>
+          <button type="button" class="game-sound-toggle" data-game-sound="classic777" aria-pressed="true" aria-label="كتم صوت الأصلية 777"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
           <div class="jackpot"><span>الجاكبوت</span><strong id="jackpotValue">25,000</strong></div>
         </div>
         <div class="machine-frame classic-frame"><div id="classicReels" class="classic-reels" aria-label="بكرات لعبة 777"></div></div>
