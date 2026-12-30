@@ -680,3 +680,61 @@ h3{font-size:1.12rem}
  .jackpot,.gift-overlay.gift-celebrating .gift-stage,.gift-overlay.gift-celebrating .gift-photo,.coin-rain i{animation:none!important}
  .win-banner{animation:none!important}
 }
+
+/* ---------- Dream win-performance pass: compositor-only hot paths ---------- */
+.game-panel{contain:layout paint style}
+.machine-frame,.olympus-grid,.fruit-party-grid,.classic-reels{contain:layout paint}
+.win-fx-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:11}
+.gift-overlay .win-fx-canvas{z-index:3}
+/* Symbols already carry baked gloss/shadow; per-symbol drop-shadow was repainting every win frame. */
+.symbol-art,.fruit-icon,.wheel-wrap,.wheel-label,.wheel-pointer,.anime-gift,.gift-photo{filter:none!important}
+.olympus-cell,.fruit-tile,.play-button{transition:transform .18s ease,border-color .18s ease,opacity .18s ease}
+.olympus-cell.win{animation:winCellPop .5s cubic-bezier(.16,1.25,.3,1) both}
+@keyframes winCellPop{0%{transform:scale(1)}42%{transform:scale(1.12) rotate(-1.5deg)}100%{transform:scale(1.06)}}
+.olympus-cell.win .symbol-art,.reel-cell.win .symbol-art{animation:symbolWinPop .5s cubic-bezier(.16,1.3,.3,1) both}
+.olympus-cell.scatter .symbol-art{animation:scatterPulseLite 1.5s ease-in-out infinite alternate}
+@keyframes scatterPulseLite{from{transform:scale(1.02)}to{transform:scale(1.1)}}
+.olympus-cell .orb-art{animation:orbSpinLite 4.5s ease-in-out infinite alternate}
+@keyframes orbSpinLite{from{transform:scale(1.02) rotate(-2deg)}to{transform:scale(1.08) rotate(2deg)}}
+.olympus-cell.exploding{animation:cellExplodeLite .34s ease-in both}
+@keyframes cellExplodeLite{35%{transform:scale(1.18) rotate(2deg);opacity:1}100%{opacity:0;transform:scale(.42) rotate(8deg)}}
+.fruit-tile.light{box-shadow:0 0 0 2px rgba(246,196,83,.5),0 12px 28px rgba(0,0,0,.34)}
+.fruit-tile.light .fruit-icon{transform:scale(1.14) rotate(-2deg)}
+.fruit-tile.winner .symbol-art{filter:none!important}
+/* Panel flash is one opacity layer, not animated box-shadow/shake over a photographic background. */
+.game-panel::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;
+ background:radial-gradient(circle at 50% 42%,rgba(255,226,138,.42),rgba(246,196,83,.12) 42%,transparent 72%);
+ transition:opacity .16s ease-out}
+.game-panel.flash-win::before{opacity:.72}
+.game-panel.flash-thunder::before{opacity:.9;background:radial-gradient(circle at 50% 38%,rgba(224,251,255,.62),rgba(103,232,249,.18) 44%,transparent 74%)}
+.game-panel.flash-win,.game-panel.flash-thunder{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -40px 80px rgba(0,0,0,.28)}
+.game-panel.shake{animation:none}
+.game-panel.is-playing::after{animation:none;opacity:.35}
+.game-panel.jackpot-glow{animation:none}
+.game-panel.jackpot-glow::before{opacity:.55;animation:jackpotOpacity .55s ease-in-out infinite alternate}
+@keyframes jackpotOpacity{from{opacity:.32}to{opacity:.68}}
+.jackpot{animation:none}
+/* Reused banner: transform/opacity only, will-change only while visible. */
+.win-banner{opacity:0;transform:translate(-50%,-44%) scale(.84);animation:none;transition:opacity .22s ease-out,transform .34s cubic-bezier(.16,1.3,.3,1)}
+.win-banner.is-visible{opacity:1;transform:translate(-50%,-50%) scale(1);will-change:transform,opacity}
+.win-banner[hidden]{display:none}
+/* Wheel/reels: no rotating masked glow or blur filters in the hot path. */
+.wheel-wrap::after{filter:none;animation:none;opacity:.5}
+.scene-lucky.is-playing .wheel-wrap::after{opacity:.82;animation:none}
+.wheel-spinning{filter:none}
+.lucky-wheel{will-change:auto}
+.scene-lucky.is-playing .lucky-wheel{will-change:transform}
+.reel.spinning .reel-cell{animation:reelShiftLite .12s linear infinite alternate}
+@keyframes reelShiftLite{from{transform:translateY(-5px)}to{transform:translateY(5px)}}
+.classic-reels:has(.reel-cell.win)::after{box-shadow:none}
+/* Gift + fixed chrome: backdrop blur over moving layers is a common mobile stutter source. */
+.gift-overlay{backdrop-filter:none;-webkit-backdrop-filter:none;background:radial-gradient(circle at 50% 44%,rgba(124,92,255,.3),transparent 34rem),rgba(3,4,9,.88)}
+.gift-overlay.gift-celebrating .gift-photo{animation:giftFloat 1.9s ease-in-out infinite alternate}
+@keyframes giftGrandIn{0%{opacity:0;transform:translateY(90px) scale(.74) rotate(-2deg)}55%{opacity:1;transform:translateY(-10px) scale(1.04) rotate(1deg)}100%{opacity:1;transform:none}}
+.bottom-nav{backdrop-filter:blur(10px) saturate(1.08);-webkit-backdrop-filter:blur(10px) saturate(1.08)}
+.ambient{filter:blur(58px)}
+@media (prefers-reduced-motion:reduce){
+ .win-fx-canvas{display:none}
+ .olympus-cell.win,.olympus-cell.win .symbol-art,.reel-cell.win .symbol-art,.game-panel.jackpot-glow::before{animation:none!important}
+ .win-banner{transition:none}
+}

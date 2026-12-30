@@ -456,7 +456,7 @@ let svgUid = 0;
 function symbolArt(kind, extraClass = "") {
   const src = window.DREAM_SYMBOLS && window.DREAM_SYMBOLS[kind];
   if (!src) return "";
-  return `<img class="symbol-art ${extraClass}" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
+  return `<img class="symbol-art ${extraClass}" src="${src}" width="160" height="160" alt="" aria-hidden="true" draggable="false" decoding="async" fetchpriority="low">`;
 }
 function gameSymbol(kind) {
   if (["seven","bell","diamond","coin"].includes(kind)) return classicSvg(kind);
@@ -565,50 +565,153 @@ function avatarSvg(seed = 0, empty = false) {
 }
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const motionWait = (ms) => wait(prefersReducedMotion ? Math.min(ms, 90) : ms);
-function burstParticles(panel, count = 42) {
-  if (!panel || prefersReducedMotion) return;
-  const wrap = document.createElement("div"); wrap.className = "win-particles";
-  const colors = ["#ffe28a","#f6c453","#b79cff","#67e8f9","#ff8ac2","#6ee7c8"];
-  for (let i = 0; i < count; i += 1) {
-    const p = document.createElement("i");
-    p.style.setProperty("--x", `${(Math.random() - .5) * 620}px`);
-    p.style.setProperty("--y", `${-90 - Math.random() * 360}px`);
-    p.style.setProperty("--r", `${(Math.random() - .5) * 900}deg`);
-    p.style.setProperty("--p", colors[i % colors.length]);
-    p.style.animationDelay = `${Math.random() * .16}s`;
-    wrap.append(p);
+
+/* ---------- محرك مؤثرات فوز خفيف: Canvas واحد لكل لوحة، بلا مئات عناصر DOM ---------- */
+const DREAM_FX_MAX_PARTICLES = 60;
+const fxByPanel = new WeakMap();
+const coinSprite = new Image();
+let coinSpriteReady = false;
+if (window.DREAM_SYMBOLS?.coin) {
+  coinSprite.src = window.DREAM_SYMBOLS.coin;
+  coinSprite.decode?.().then(() => { coinSpriteReady = true; }).catch(() => { coinSpriteReady = true; });
+}
+// فكّ ترميز الرموز مرة واحدة في وقت الخمول حتى لا يحدث أثناء الفوز.
+(function predecodeSymbols() {
+  const sources = Object.values(window.DREAM_SYMBOLS || {});
+  let index = 0;
+  const step = () => {
+    const end = Math.min(sources.length, index + 4);
+    for (; index < end; index += 1) { const img = new Image(); img.src = sources[index]; img.decode?.().catch(() => {}); }
+    if (index < sources.length) schedule();
+  };
+  const schedule = () => ("requestIdleCallback" in window ? window.requestIdleCallback(step, { timeout: 1800 }) : window.setTimeout(step, 240));
+  if (sources.length) schedule();
+})();
+const glowSprite = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d"); const g = x.createRadialGradient(32,32,2,32,32,30);
+  g.addColorStop(0,"rgba(255,255,240,1)"); g.addColorStop(.32,"rgba(255,226,138,.95)");
+  g.addColorStop(.68,"rgba(246,196,83,.34)"); g.addColorStop(1,"rgba(246,196,83,0)");
+  x.fillStyle = g; x.fillRect(0,0,64,64); return c;
+})();
+
+function fxState(panel) {
+  let fx = fxByPanel.get(panel);
+  if (fx) return fx;
+  const canvas = document.createElement("canvas");
+  canvas.className = "win-fx-canvas"; canvas.setAttribute("aria-hidden", "true");
+  panel.append(canvas);
+  fx = { canvas, ctx: canvas.getContext("2d", { alpha: true }), particles: [], pool: [], raf: 0,
+    last: 0, timers: new Set(), flashTimer: 0, banner: null, bannerRaf: 0, bannerTimer: 0, width: 0, height: 0 };
+  fxByPanel.set(panel, fx);
+  return fx;
+}
+function fxResize(panel, fx) {
+  if (fx.width && fx.viewportWidth === window.innerWidth) return;
+  fx.viewportWidth = window.innerWidth;
+  const width = Math.max(1, panel.clientWidth), height = Math.max(1, panel.clientHeight);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  if (fx.width !== width || fx.height !== height || fx.canvas.width !== Math.round(width*dpr)) {
+    fx.width = width; fx.height = height;
+    fx.canvas.width = Math.round(width*dpr); fx.canvas.height = Math.round(height*dpr);
+    fx.ctx.setTransform(dpr,0,0,dpr,0,0);
   }
-  panel.append(wrap); window.setTimeout(() => wrap.remove(), 1500);
 }
-function coinRain(panel, count = 26) {
+function fxParticle(fx) { return fx.pool.pop() || {}; }
+function fxSpawn(panel, kind, requested) {
   if (!panel || prefersReducedMotion) return;
-  const wrap=document.createElement("div"); wrap.className="coin-rain";
-  for(let i=0;i<count;i+=1){ const c=document.createElement("i"); c.innerHTML=symbolArt("coin");
-    c.style.left=`${4+Math.random()*92}%`; c.style.animationDelay=`${Math.random()*0.55}s`;
-    c.style.setProperty("--drift",`${(Math.random()-.5)*130}px`); c.style.setProperty("--spin",`${360+Math.random()*720}deg`);
-    wrap.append(c); }
-  panel.append(wrap); window.setTimeout(()=>wrap.remove(),2400);
+  const fx = fxState(panel); fxResize(panel, fx);
+  const room = Math.max(0, DREAM_FX_MAX_PARTICLES - fx.particles.length);
+  const count = Math.min(requested, room);
+  const colors = ["#ffe28a","#f6c453","#b79cff","#67e8f9","#ff8ac2","#6ee7c8"];
+  for (let i=0;i<count;i+=1) {
+    const p = fxParticle(fx); p.kind = kind; p.age = 0; p.delay = kind === "coin" ? Math.random()*0.32 : Math.random()*0.08;
+    if (kind === "coin") {
+      p.x = fx.width*(0.06+Math.random()*0.88); p.y = -34-Math.random()*70;
+      p.vx = (Math.random()-.5)*54; p.vy = 150+Math.random()*130; p.gravity = 260;
+      p.size = 25+Math.random()*15; p.life = 1.55+Math.random()*0.45;
+    } else {
+      const angle = Math.random()*Math.PI*2, speed = 105+Math.random()*285;
+      p.x = fx.width/2; p.y = fx.height*0.56; p.vx = Math.cos(angle)*speed;
+      p.vy = Math.sin(angle)*speed*0.72-125; p.gravity = 330;
+      p.size = 13+Math.random()*19; p.life = 0.82+Math.random()*0.38;
+    }
+    p.rotation = Math.random()*Math.PI*2; p.spin = (Math.random()-.5)*11;
+    p.color = colors[i % colors.length]; fx.particles.push(p);
+  }
+  if (count && !fx.raf) { fx.last = performance.now(); fx.raf = requestAnimationFrame((now)=>fxFrame(panel,fx,now)); }
 }
+function fxFrame(panel, fx, now) {
+  fx.raf = 0;
+  const dt = Math.min(0.034, Math.max(0.001, (now-fx.last)/1000)); fx.last = now;
+  const { ctx } = fx; ctx.clearRect(0,0,fx.width,fx.height);
+  for (let i=fx.particles.length-1;i>=0;i-=1) {
+    const p = fx.particles[i];
+    if (p.delay > 0) { p.delay -= dt; continue; }
+    p.age += dt;
+    if (p.age >= p.life || p.y > fx.height+55) { fx.particles.splice(i,1); if (fx.pool.length<72) fx.pool.push(p); continue; }
+    p.vy += p.gravity*dt; p.vx *= (1-0.55*dt); p.x += p.vx*dt; p.y += p.vy*dt; p.rotation += p.spin*dt;
+    const fadeIn = Math.min(1,p.age/0.08), fadeOut = Math.min(1,(p.life-p.age)/0.34);
+    ctx.globalAlpha = Math.max(0,Math.min(fadeIn,fadeOut));
+    if (p.kind === "coin" && coinSpriteReady) {
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rotation*0.32);
+      ctx.scale(Math.max(0.24,Math.abs(Math.cos(p.rotation))),1);
+      ctx.drawImage(coinSprite,-p.size/2,-p.size/2,p.size,p.size); ctx.restore();
+    } else if (p.kind === "coin") {
+      ctx.fillStyle = "#f6c453"; ctx.beginPath(); ctx.arc(p.x,p.y,p.size*0.36,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.drawImage(glowSprite,p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(1.6,p.size*0.09),0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (fx.particles.length && document.visibilityState === "visible") fx.raf = requestAnimationFrame((next)=>fxFrame(panel,fx,next));
+  else { fx.particles.length = 0; ctx.clearRect(0,0,fx.width,fx.height); }
+}
+function burstParticles(panel, count = 30) { fxSpawn(panel, "spark", Math.min(count, 40)); }
+function coinRain(panel, count = 16) { fxSpawn(panel, "coin", Math.min(count, 20)); }
 function panelFlash(panel, kind="win") {
-  if(!panel) return; panel.classList.remove("flash-win","flash-thunder","shake");
-  void panel.offsetWidth; panel.classList.add(kind==="thunder"?"flash-thunder":"flash-win");
-  if(kind==="thunder" && !prefersReducedMotion) panel.classList.add("shake");
-  window.setTimeout(()=>panel.classList.remove("flash-win","flash-thunder","shake"),900);
+  if (!panel) return;
+  const fx = fxState(panel); window.clearTimeout(fx.flashTimer);
+  panel.classList.remove("flash-win","flash-thunder","shake");
+  requestAnimationFrame(() => panel.classList.add(kind==="thunder" ? "flash-thunder" : "flash-win"));
+  fx.flashTimer = window.setTimeout(()=>panel.classList.remove("flash-win","flash-thunder","shake"), 680);
 }
 function showWinBanner(panel, amount, label="فوز") {
-  if(!panel || !(amount>0)) return;
-  panel.querySelector(".win-banner")?.remove();
-  const banner=document.createElement("div"); banner.className="win-banner";
-  banner.innerHTML=`<small>${label}</small><strong>0</strong><span>عملة</span>`; panel.append(banner);
-  const value=banner.querySelector("strong"), started=performance.now(), duration=prefersReducedMotion?1:1050;
-  const tick=(now)=>{ const t=Math.min(1,(now-started)/duration), eased=1-Math.pow(1-t,3);
-    value.textContent=formatCoins(amount*eased); if(t<1) requestAnimationFrame(tick); };
-  requestAnimationFrame(tick); window.setTimeout(()=>banner.remove(),2600);
+  if (!panel || !(amount>0)) return;
+  const fx = fxState(panel);
+  cancelAnimationFrame(fx.bannerRaf); window.clearTimeout(fx.bannerTimer);
+  if (!fx.banner) {
+    fx.banner = document.createElement("div"); fx.banner.className = "win-banner";
+    fx.banner.innerHTML = "<small></small><strong>0</strong><span>عملة</span>"; panel.append(fx.banner);
+  }
+  const banner = fx.banner, value = banner.querySelector("strong");
+  banner.querySelector("small").textContent = label; banner.hidden = false;
+  banner.classList.remove("is-visible"); requestAnimationFrame(()=>banner.classList.add("is-visible"));
+  const started = performance.now(), duration = prefersReducedMotion ? 1 : 900; let lastTextAt = 0, lastText = "";
+  const tick = (now) => {
+    const t = Math.min(1,(now-started)/duration), eased = 1-Math.pow(1-t,3);
+    if (t === 1 || now-lastTextAt >= 42) {
+      const text = formatCoins(amount*eased);
+      if (text !== lastText) { value.textContent = text; lastText = text; }
+      lastTextAt = now;
+    }
+    if (t < 1) fx.bannerRaf = requestAnimationFrame(tick);
+  };
+  fx.bannerRaf = requestAnimationFrame(tick);
+  fx.bannerTimer = window.setTimeout(()=>{ banner.classList.remove("is-visible"); banner.hidden = true; }, 2350);
 }
 function celebratePanel(panel, game, amount, big=false, label="فوز") {
-  panelFlash(panel, game==="olympus"&&big?"thunder":"win");
-  burstParticles(panel,big?64:40); coinRain(panel,big?38:22); showWinBanner(panel,amount,label);
-  audio.celebrate(game,big);
+  if (!panel) return;
+  const fx = fxState(panel);
+  fx.timers.forEach((timer)=>window.clearTimeout(timer)); fx.timers.clear();
+  panelFlash(panel, game==="olympus"&&big ? "thunder" : "win");
+  showWinBanner(panel, amount, label);
+  audio.celebrate(game, big);
+  // مراحل قصيرة: لا تنطلق الجسيمات والعملات والبانر والفلاش كلها في الإطار نفسه.
+  requestAnimationFrame(()=>burstParticles(panel, big ? 38 : 26));
+  const coinTimer = window.setTimeout(()=>coinRain(panel, big ? 18 : 12), 150);
+  fx.timers.add(coinTimer);
 }
 
 const audio = new DreamAudioEngine(elements.audioStatus);
@@ -645,8 +748,17 @@ function loadState() {
 let state = loadState();
 const busy = { olympus: false, fruitParty: false, luckyFruit: false, classic777: false, gift: false };
 
-function saveState() {
+let saveStateTimer = 0, historyRenderTimer = 0;
+function saveStateNow() {
   try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+}
+function saveState() {
+  window.clearTimeout(saveStateTimer);
+  saveStateTimer = window.setTimeout(saveStateNow, 320);
+}
+function scheduleHistoryRender() {
+  window.clearTimeout(historyRenderTimer);
+  historyRenderTimer = window.setTimeout(renderHistory, 720);
 }
 
 function showToast(message) {
@@ -660,7 +772,7 @@ function addHistory(text, amount = 0) {
   state.history.unshift({ text, amount: Math.round(amount), at: new Date().toISOString() });
   state.history = state.history.slice(0, 30);
   saveState();
-  renderHistory();
+  scheduleHistoryRender();
 }
 
 function renderHistory() {
@@ -689,14 +801,14 @@ function renderHistory() {
   });
 }
 
+const betChips = [...document.querySelectorAll(".bet-chip")];
+function setTextIfChanged(element, text) { if (element && element.textContent !== text) element.textContent = text; }
 function renderWallet() {
-  elements.balance.textContent = formatCoins(state.balance);
-  elements.jackpot.textContent = formatCoins(state.jackpot);
-  elements.olympusFree.textContent = String(state.olympusFreeSpins);
-  elements.olympusMultiplier.textContent = `×${state.olympusTotalMultiplier}`;
-  document.querySelectorAll(".bet-chip").forEach((chip) => {
-    chip.classList.toggle("active", Number(chip.dataset.bet) === state.bet);
-  });
+  setTextIfChanged(elements.balance, formatCoins(state.balance));
+  setTextIfChanged(elements.jackpot, formatCoins(state.jackpot));
+  setTextIfChanged(elements.olympusFree, String(state.olympusFreeSpins));
+  setTextIfChanged(elements.olympusMultiplier, `×${state.olympusTotalMultiplier}`);
+  betChips.forEach((chip) => chip.classList.toggle("active", Number(chip.dataset.bet) === state.bet));
   saveState();
 }
 
@@ -849,9 +961,19 @@ function renderChat() {
 function addChat(name, text, system = false) {
   const room = activeRoom();
   room.chat = Array.isArray(room.chat) ? room.chat : [];
-  room.chat.push(roomChat(name, text, system));
+  const entry = roomChat(name, text, system);
+  room.chat.push(entry);
   room.chat = room.chat.slice(-60);
-  saveRooms(); renderChat();
+  saveRooms();
+  window.setTimeout(() => {
+    const line = document.createElement("div");
+    line.className = `chat-line${entry.system ? " system" : ""}`;
+    const strong = document.createElement("strong"); strong.textContent = `${entry.name}: `;
+    line.append(strong, document.createTextNode(entry.text));
+    elements.chatMessages.append(line);
+    while (elements.chatMessages.children.length > 40) elements.chatMessages.firstElementChild.remove();
+    elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
+  }, 420);
 }
 function fillRoomSettings() {
   const room = activeRoom();
@@ -997,7 +1119,7 @@ elements.giftButton.addEventListener("click", async () => {
   elements.giftOverlay.hidden = false; elements.giftOverlay.setAttribute("aria-hidden", "false");
   addChat("Dream", "أرسلت هدية أميرة النجوم إلى الغرفة", true);
   elements.giftOverlay.classList.add("gift-celebrating");
-  burstParticles(elements.giftOverlay,72); coinRain(elements.giftOverlay,34);
+  burstParticles(elements.giftOverlay,38); coinRain(elements.giftOverlay,18);
   audio.setIntensity(0.92,4200); audio.play("gift"); await motionWait(3850);
   elements.giftOverlay.classList.remove("gift-celebrating");
   elements.giftOverlay.hidden = true; elements.giftOverlay.setAttribute("aria-hidden", "true");
@@ -1249,18 +1371,31 @@ function randomOlympusGrid() {
 }
 
 function renderOlympus(grid, winningIndexes = new Set(), mode = "drop") {
-  elements.olympusGrid.replaceChildren();
+  const host = elements.olympusGrid;
+  if (host.children.length !== 30) {
+    host.replaceChildren();
+    for (let i=0;i<30;i+=1) host.append(document.createElement("div"));
+  }
   grid.forEach((cell, index) => {
-    const col=index%6,row=Math.floor(index/6),div=document.createElement("div");
-    div.className=`olympus-cell ${mode}${cell.type==="scatter"?" scatter":""}${cell.type==="orb"?" orb":""}${winningIndexes.has(index)?" win":""}`;
-    div.style.setProperty("--drop",`${(5-row)*58+70}px`);
-    div.style.animationDelay=`${prefersReducedMotion?0:col*45+row*18}ms`;
-    div.innerHTML=cell.type==="orb"?`${symbolArt("orb","orb-art")}<span class="orb-value">${cell.icon}</span>`:olympusSvg(cell.icon);
-    div.setAttribute("aria-label",cell.type==="orb"?`مضاعف ${cell.value}`:cell.id);
-    elements.olympusGrid.append(div);
+    const col=index%6,row=Math.floor(index/6),div=host.children[index];
+    const key = cell.type==="orb" ? `orb:${cell.value}` : `${cell.type}:${cell.icon}`;
+    const changed = div.dataset.key !== key;
+    div.className=`olympus-cell${cell.type==="scatter"?" scatter":""}${cell.type==="orb"?" orb":""}${winningIndexes.has(index)?" win":""}`;
+    if (changed) {
+      div.dataset.key = key;
+      div.innerHTML=cell.type==="orb"?`${symbolArt("orb","orb-art")}<span class="orb-value">${cell.icon}</span>`:olympusSvg(cell.icon);
+      div.setAttribute("aria-label",cell.type==="orb"?`مضاعف ${cell.value}`:cell.id);
+      if (!prefersReducedMotion && (mode==="drop" || mode==="cascade")) {
+        div._motion?.cancel();
+        div._motion = div.animate([
+          { opacity:0, transform:`translateY(${-(42+(4-row)*26)}px) scale(.94)` },
+          { opacity:1, transform:"translateY(5px) scale(1.02)", offset:.72 },
+          { opacity:1, transform:"translateY(0) scale(1)" }
+        ], { duration:520, delay:Math.min(col*26+row*9,170), easing:"cubic-bezier(.22,1.25,.36,1)", fill:"backwards" });
+      }
+    }
   });
 }
-
 function evaluateOlympus(grid) {
   const counts = new Map();
   grid.forEach((cell, index) => {
@@ -1341,7 +1476,7 @@ async function playOlympus() {
     elements.olympusMessage.textContent = `تتابع ${cascadeCount}: ${result.winningSymbols.join(" + ")} = ${formatCoins(stepWin)} عملة`;
     audio.setIntensity(Math.min(0.98,0.72+cascadeCount*0.08),2400);
     audio.play(cascadeCount > 1 ? "bigWin" : "win","olympus");
-    burstParticles(document.querySelector("#panel-olympus"),34+cascadeCount*10);
+    burstParticles(document.querySelector("#panel-olympus"),Math.min(30,20+cascadeCount*4));
     await motionWait(620);
     elements.olympusGrid.querySelectorAll(".olympus-cell.win").forEach((cell)=>cell.classList.add("exploding"));
     audio.play("explosion","olympus"); panelFlash(document.querySelector("#panel-olympus"),"thunder");
@@ -1419,44 +1554,38 @@ const fruitPartyFruits = [
 const selectedFruits = new Set(["strawberry", "watermelon"]);
 
 function renderFruitParty(lightIndex = -1, winnerId = null, botBets = {}) {
-  elements.fruitGrid.replaceChildren();
+  const host = elements.fruitGrid;
+  if (host.children.length !== fruitPartyFruits.length) {
+    host.replaceChildren();
+    fruitPartyFruits.forEach((fruit) => {
+      const button = document.createElement("button"); button.type = "button";
+      button.setAttribute("aria-label", `${fruit.name} مضاعف ${fruit.multiplier}`);
+      const badge = document.createElement("span"); badge.className = "fruit-bet-badge"; badge.hidden = true;
+      const icon = document.createElement("span"); icon.className = "fruit-icon"; icon.innerHTML = fruitSvg(fruit.icon);
+      const name = document.createElement("strong"); name.textContent = fruit.name;
+      const multiplier = document.createElement("small"); multiplier.textContent = `×${fruit.multiplier}`;
+      button.append(badge, icon, name, multiplier);
+      button.addEventListener("click", async () => {
+        if (busy.fruitParty) return;
+        await audio.ensure();
+        if (selectedFruits.has(fruit.id)) selectedFruits.delete(fruit.id);
+        else if (selectedFruits.size >= 6) { showToast("تقدر تختار حتى 6 فواكه فقط"); return; }
+        else selectedFruits.add(fruit.id);
+        audio.play("chip"); renderFruitParty(); updateFruitMessage();
+      });
+      host.append(button);
+    });
+  }
   fruitPartyFruits.forEach((fruit, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
+    const button = host.children[index];
     button.className = `fruit-tile${selectedFruits.has(fruit.id) ? " selected" : ""}${index === lightIndex ? " light" : ""}${fruit.id === winnerId ? " winner" : ""}`;
     button.disabled = busy.fruitParty;
     button.setAttribute("aria-pressed", String(selectedFruits.has(fruit.id)));
-    button.setAttribute("aria-label", `${fruit.name} مضاعف ${fruit.multiplier}`);
-    if (botBets[fruit.id]) {
-      const badge = document.createElement("span");
-      badge.className = "fruit-bet-badge";
-      badge.textContent = formatCoins(botBets[fruit.id]);
-      button.append(badge);
-    }
-    const icon = document.createElement("span");
-    icon.className = "fruit-icon";
-    icon.innerHTML = fruitSvg(fruit.icon);
-    const name = document.createElement("strong");
-    name.textContent = fruit.name;
-    const multiplier = document.createElement("small");
-    multiplier.textContent = `×${fruit.multiplier}`;
-    button.append(icon, name, multiplier);
-    button.addEventListener("click", async () => {
-      if (busy.fruitParty) return;
-      await audio.ensure();
-      if (selectedFruits.has(fruit.id)) selectedFruits.delete(fruit.id);
-      else if (selectedFruits.size >= 6) {
-        showToast("تقدر تختار حتى 6 فواكه فقط");
-        return;
-      } else selectedFruits.add(fruit.id);
-      audio.play("chip");
-      renderFruitParty();
-      updateFruitMessage();
-    });
-    elements.fruitGrid.append(button);
+    const badge = button.querySelector(".fruit-bet-badge");
+    badge.hidden = !botBets[fruit.id];
+    if (botBets[fruit.id]) setTextIfChanged(badge, formatCoins(botBets[fruit.id]));
   });
 }
-
 function updateFruitMessage() {
   const total = selectedFruits.size * state.bet;
   elements.fruitMessage.textContent = selectedFruits.size
@@ -1599,7 +1728,7 @@ async function playLuckyFruit() {
       wheel.style.transform=`rotate(${angle}deg)`;
       const seg=Math.floor(angle/45);
       if(seg!==lastSegment){ lastSegment=seg; audio.play("wheelTick","luckyFruit");
-        if(pointer&&!prefersReducedMotion){pointer.classList.remove("pointer-tick");void pointer.offsetWidth;pointer.classList.add("pointer-tick");} }
+        if(pointer&&!prefersReducedMotion){pointer._motion?.cancel();pointer._motion=pointer.animate([{transform:"translateX(-50%) rotate(0deg)"},{transform:"translateX(-50%) rotate(-11deg)",offset:.35},{transform:"translateX(-50%) rotate(5deg)",offset:.7},{transform:"translateX(-50%) rotate(0deg)"}],{duration:150,easing:"ease-out"});} }
       if(t<1 && document.visibilityState==="visible") requestAnimationFrame(frame); else resolve();
     };
     requestAnimationFrame(frame);
@@ -1658,21 +1787,25 @@ function randomClassicSymbol() {
 }
 
 function renderClassic(grid, winning = new Set(), spinning = false, landedColumns = new Set()) {
-  elements.classicReels.replaceChildren();
-  for (let col = 0; col < 3; col += 1) {
-    const reel = document.createElement("div");
-    reel.className = `reel${spinning && !landedColumns.has(col) ? " spinning" : ""}${landedColumns.has(col) ? " landed" : ""}`;
-    for (let row = 0; row < 3; row += 1) {
-      const index = row * 3 + col;
-      const cell = document.createElement("div");
-      cell.className = `reel-cell${row === 1 ? " center" : ""}${winning.has(index) ? " win" : ""}`;
-      cell.innerHTML = classicSvg(grid[index].icon);
-      reel.append(cell);
+  const host = elements.classicReels;
+  if (host.children.length !== 3) {
+    host.replaceChildren();
+    for (let col=0;col<3;col+=1) {
+      const reel = document.createElement("div"); reel.className = "reel";
+      for (let row=0;row<3;row+=1) reel.append(document.createElement("div"));
+      host.append(reel);
     }
-    elements.classicReels.append(reel);
+  }
+  for (let col=0;col<3;col+=1) {
+    const reel = host.children[col];
+    reel.className = `reel${spinning && !landedColumns.has(col) ? " spinning" : ""}${landedColumns.has(col) ? " landed" : ""}`;
+    for (let row=0;row<3;row+=1) {
+      const index=row*3+col, cell=reel.children[row], symbol=grid[index];
+      cell.className = `reel-cell${row===1?" center":""}${winning.has(index)?" win":""}`;
+      if (cell.dataset.key !== symbol.icon) { cell.dataset.key = symbol.icon; cell.innerHTML = classicSvg(symbol.icon); }
+    }
   }
 }
-
 async function playClassic777() {
   if (busy.classic777) return;
   await audio.ensure();
@@ -1780,7 +1913,7 @@ document.addEventListener("visibilitychange", async () => {
     audio.setStatus("المس الشاشة لاستئناف الصوت");
   }
 });
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", () => { saveStateNow();
   stopMicrophone(false);
   audio.stopLongVoices(); audio.stopScheduler();
   if (audio.context && audio.context.state === "running") {
