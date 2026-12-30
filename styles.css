@@ -1099,3 +1099,10 @@ body[data-screen="room"] .room-toolbar .sound-toggle[aria-pressed="false"]{color
   .room-owner-chip{width:38px;height:38px;flex-basis:38px}
   .room-owner-avatar{width:36px;height:36px}
 }
+
+/* Real server account (phase 1) */
+.server-account-button{border:1px solid rgba(246,196,83,.55);background:rgba(246,196,83,.12);color:#ffe9a8;border-radius:999px;padding:9px 12px;font:inherit;font-weight:700;white-space:nowrap}
+.server-account-form{display:grid;gap:12px}.server-account-form label{display:grid;gap:6px;color:#dbe4ff;font-weight:700}
+.server-account-form input{width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px;background:rgba(255,255,255,.07);color:#fff;font:inherit}
+.server-account-actions{display:flex;flex-wrap:wrap;gap:8px}.server-account-actions button{border:0;border-radius:999px;padding:11px 16px;font:inherit;font-weight:800;background:linear-gradient(135deg,#f6c453,#b97a16);color:#211300}
+.server-account-note{color:#aeb9d8;line-height:1.7}

@@ -68,6 +68,7 @@
         <span class="wallet-copy"><small>الرصيد</small><strong id="balanceValue">10,000</strong></span>
         <button id="dailyCoinsButton" type="button" title="عملات تجريبية" aria-label="إضافة عملات تجريبية"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
       </div>
+      <button id="serverAccountButton" class="server-account-button" type="button">حساب السيرفر</button>
     </header>
 
     <section class="sound-bar glass" hidden aria-label="التحكم في الصوت">
@@ -476,8 +477,26 @@
     </div>
   </div>
 
+  <div id="serverAccountOverlay" class="dream-overlay" hidden>
+    <section class="dream-sheet server-account-sheet" role="dialog" aria-modal="true" aria-labelledby="serverAccountTitle">
+      <div class="sheet-head"><div><h2 id="serverAccountTitle">حساب Dream على السيرفر</h2><p id="serverAccountStatus">جارٍ فحص السيرفر...</p></div><button id="serverAccountClose" class="sheet-close" type="button" aria-label="إغلاق حساب السيرفر">×</button></div>
+      <form id="serverAccountForm" class="server-account-form">
+        <label>الاسم عند إنشاء حساب<input id="serverDisplayName" autocomplete="name" maxlength="60" placeholder="اسمك في Dream"></label>
+        <label>البريد الإلكتروني<input id="serverEmail" type="email" autocomplete="email" required placeholder="name@example.com"></label>
+        <label>كلمة السر<input id="serverPassword" type="password" autocomplete="current-password" minlength="8" required placeholder="8 أحرف على الأقل"></label>
+        <div class="server-account-actions">
+          <button id="serverLoginButton" type="submit">تسجيل الدخول</button>
+          <button id="serverRegisterButton" type="button">إنشاء حساب</button>
+          <button id="serverLogoutButton" type="button" hidden>تسجيل الخروج</button>
+        </div>
+      </form>
+      <p class="server-account-note">هذا الحساب حقيقي على سيرفر Dream عند تشغيله. غرف الواجهة الحالية ما تزال محلية حتى اكتمال ربط شاشات الغرف بالسيرفر.</p>
+    </section>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="assets.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="server-client.js" defer></script>
 </body>
 </html>
