@@ -8,7 +8,7 @@
   <title>Dream | الغرف الصوتية والألعاب</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-screen="home">
   <div class="ambient ambient-one" aria-hidden="true"></div>
   <div class="ambient ambient-two" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
@@ -68,11 +68,8 @@
       </div>
     </header>
 
-    <section class="sound-bar glass" aria-label="التحكم في الصوت">
-      <button id="soundToggleButton" class="sound-toggle" type="button" aria-pressed="true">
-        <span id="soundToggleIcon" class="sound-icon" aria-hidden="true"><svg><use href="#icon-sound"/></svg></span>
-        <span id="soundToggleText">الصوت العام يعمل</span>
-      </button>
+    <section class="sound-bar glass" hidden aria-label="التحكم في الصوت">
+      
       <button id="musicToggleButton" class="sound-toggle compact-toggle" type="button" aria-pressed="true"><span id="musicToggleText">الموسيقى تعمل</span></button>
       <button id="sfxToggleButton" class="sound-toggle compact-toggle" type="button" aria-pressed="true"><span id="sfxToggleText">المؤثرات تعمل</span></button>
       <label class="volume-control" for="musicVolume"><span>الموسيقى</span><input id="musicVolume" type="range" min="0" max="100" value="55" aria-label="مستوى الموسيقى"></label>
@@ -124,10 +121,10 @@
       </form>
 
       <div id="roomsGrid" class="rooms-grid" role="tabpanel" aria-label="غرف القسم المختار" aria-live="polite"></div>
-      <p class="sync-note">المزامنة الحقيقية بين المستخدمين تحتاج خادماً لاحقاً؛ هنا منطق الغرف والخصوصية والدردشة يعمل محلياً للتجربة.</p>
+      <p class="sync-note" hidden>المزامنة الحقيقية بين المستخدمين تحتاج خادماً لاحقاً؛ هنا منطق الغرف والخصوصية والدردشة يعمل محلياً للتجربة.</p>
     </section>
 
-    <section id="room" class="room glass" aria-labelledby="roomTitle">
+    <section id="room" class="room glass" hidden aria-labelledby="roomTitle">
       <div class="room-scene" aria-hidden="true"><span class="arch arch-left"></span><span class="arch arch-right"></span><span class="room-halo"></span></div>
       <div class="room-head">
         <div class="room-heading">
@@ -136,15 +133,14 @@
             <span id="roomPrivacyBadge" class="privacy-badge"></span>
             <span id="roomInviteBadge" class="invite-badge"></span>
           </div>
-          <h2 id="roomTitle">ليلة النجوم العربية</h2>
+          <h2 id="roomTitle">ليلة النجوم العربية</h2><span id="roomIdLabel" class="room-id-label"></span>
           <p id="roomTopic">غرفة صوتية محلية للتجربة</p>
         </div>
         <div class="room-head-actions">
-          <button id="roomSettingsToggle" class="icon-action" type="button" title="إعدادات الغرفة" aria-label="إعدادات الغرفة"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button>
-          <button id="giftButton" class="gift-button" type="button">
-            <svg aria-hidden="true"><use href="#icon-gift"/></svg>
-            <span>هدية Dream<small>100 عملة</small></span>
-          </button>
+          <button id="exitRoomButton" class="exit-room-button" type="button" title="خروج من الغرفة" aria-label="خروج من الغرفة"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>خروج</span></button>
+          <button id="shareRoomButton" class="room-head-icon" type="button" title="مشاركة الغرفة" aria-label="مشاركة الغرفة"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.6" fill="currentColor"/><circle cx="17" cy="5.5" r="2.6" fill="currentColor"/><circle cx="17" cy="18.5" r="2.6" fill="currentColor"/><path d="m8.3 10.8 6.4-4M8.3 13.2l6.4 4" stroke="currentColor" stroke-width="1.9"/></svg></button>
+          <button id="roomSettingsToggle" class="icon-action" type="button" title="المزيد — إعدادات الغرفة" aria-label="المزيد — إعدادات الغرفة"><svg aria-hidden="true"><use href="#icon-settings"/></svg></button>
+          
         </div>
       </div>
 
@@ -166,19 +162,19 @@
         </div>
       </form>
 
-      <button id="enterRoomButton" class="enter-room-button" type="button">دخول الغرفة</button>
+      <button id="enterRoomButton" class="enter-room-button" type="button" hidden>دخول الغرفة</button>
       <div id="roomViewTabs" class="room-view-tabs" role="tablist" aria-label="أقسام داخل الغرفة" hidden>
         <button type="button" class="room-view-tab active" role="tab" aria-selected="true" data-room-view="room">الغرفة</button>
         <button type="button" class="room-view-tab" role="tab" aria-selected="false" data-room-view="games"><svg aria-hidden="true"><use href="#icon-game"/></svg> الألعاب</button>
       </div>
       <div id="roomMainView" class="room-main-view" hidden>
-      <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المتحدثين" hidden></div>
+      <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المايك في الغرفة"></div>
 
-      <div class="listeners-row" hidden>
+      <div class="listeners-row">
         <p><svg aria-hidden="true"><use href="#icon-users"/></svg><strong id="listenersCount">أنت وحدك في الغرفة</strong><span>لا يوجد أشخاص آخرون</span></p>
-        <button id="raiseHandButton" type="button">طلب الميك</button>
+        <button id="raiseHandButton" type="button" hidden>طلب الميك</button>
       </div>
-      <button id="enableMicButton" class="enable-mic-button" type="button" hidden>تفعيل الميكروفون</button>
+      
 
       <div id="micPanel" class="mic-panel" hidden>
         <div class="mic-copy">
@@ -202,6 +198,26 @@
           <button type="submit" aria-label="إرسال الرسالة"><svg aria-hidden="true"><use href="#icon-send"/></svg><span>إرسال</span></button>
         </form>
       </div>
+      <div id="emojiRow" class="emoji-row" hidden>
+        <button type="button" data-emoji="☺">☺</button><button type="button" data-emoji="♥">♥</button>
+        <button type="button" data-emoji="★">★</button><button type="button" data-emoji="♫">♫</button>
+        <button type="button" data-emoji="✿">✿</button><button type="button" data-emoji="☾">☾</button>
+      </div>
+      <nav class="room-toolbar" aria-label="أدوات الغرفة">
+        <button id="giftButton" class="gift-button" type="button">
+            <svg aria-hidden="true"><use href="#icon-gift"/></svg>
+            <span>هدية Dream<small>100 عملة</small></span>
+          </button>
+        <button id="toolbarGamesButton" type="button" class="toolbar-btn"><svg aria-hidden="true"><use href="#icon-game"/></svg><span>ألعاب</span></button>
+        <button id="toolbarMenuButton" type="button" class="toolbar-btn" aria-label="القائمة"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor"/></svg><span>قائمة</span></button>
+        <button id="emojiToggleButton" type="button" class="toolbar-btn" aria-label="رموز تعبيرية"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="8.6" cy="10" r="1.3" fill="currentColor"/><circle cx="15.4" cy="10" r="1.3" fill="currentColor"/><path d="M7.5 14.5a5.4 5.4 0 0 0 9 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg><span>رموز</span></button>
+        <button id="toolbarChatButton" type="button" class="toolbar-btn" aria-label="الدردشة"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z" fill="currentColor"/></svg><span>دردشة</span></button>
+        <button id="enableMicButton" class="enable-mic-button" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-mute"/></svg><span>تفعيل الميكروفون</span></button>
+        <button id="soundToggleButton" class="sound-toggle" type="button" aria-pressed="true">
+        <span id="soundToggleIcon" class="sound-icon" aria-hidden="true"><svg><use href="#icon-sound"/></svg></span>
+        <span id="soundToggleText">الصوت العام يعمل</span>
+      </button>
+      </nav>
       </div>
 
       <div id="games" class="games room-games" aria-labelledby="gamesTitle" hidden>
@@ -218,7 +234,7 @@
       </div>
 
       <nav class="game-cards" aria-label="اختيار اللعبة">
-        <button type="button" class="game-card card-olympus active" data-game-tab="olympus">
+        <button type="button" class="game-card card-olympus" data-game-tab="olympus">
           <span class="card-art" aria-hidden="true"><i class="temple-roof"></i><i class="temple-col c1"></i><i class="temple-col c2"></i><i class="temple-col c3"></i><i class="card-bolt"></i></span>
           <span class="card-copy"><strong>بوابة أوليمبوس</strong><small>مضاعفات ولفات مجانية</small></span><span class="card-tag">6×5</span>
         </button>
@@ -236,7 +252,8 @@
         </button>
       </nav>
 
-      <article id="panel-olympus" class="game-panel scene-olympus active" data-game-panel="olympus">
+      <button id="gameBackButton" class="game-back-button" type="button" hidden>رجوع إلى الألعاب</button>
+      <article id="panel-olympus" class="game-panel scene-olympus" data-game-panel="olympus" hidden>
         <div class="scene-decor" aria-hidden="true"><span class="column left"></span><span class="column right"></span><span class="lightning"></span></div>
         <div class="game-title-row">
           <div><span class="game-kicker">OLYMPUS GATE</span><h3>بوابة أوليمبوس</h3><p>شبكة 6×5 • فوز مبعثر • تتابعات ومضاعفات</p></div>
@@ -313,7 +330,7 @@
       </div>
     </section>
 
-    <section id="history" class="history glass" aria-labelledby="historyTitle">
+    <section id="history" class="history glass" hidden aria-labelledby="historyTitle">
       <div class="history-head">
         <div><span class="eyebrow">ACTIVITY</span><h2 id="historyTitle">سجل النتائج</h2></div>
         <button id="resetWalletButton" type="button">تصفير التجربة</button>
@@ -321,12 +338,12 @@
       <ol id="historyList" class="history-list"></ol>
     </section>
 
-    <footer class="footer-note">
+    <footer class="footer-note" hidden>
       نموذج محلي للتجربة. الغرف والمزامنة والصوت بين مستخدمين حقيقيين تحتاج خادماً وحسابات وقاعدة بيانات وWebRTC أو LiveKit في المرحلة التالية.
     </footer>
   </main>
 
-  <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+  <nav class="bottom-nav" hidden aria-label="التنقل الرئيسي">
     <a href="#rooms"><svg aria-hidden="true"><use href="#icon-home"/></svg><span>الغرف</span></a>
     <a href="#room"><svg aria-hidden="true"><use href="#icon-users"/></svg><span>الغرفة</span></a>
     <a href="#history"><svg aria-hidden="true"><use href="#icon-history"/></svg><span>السجل</span></a>

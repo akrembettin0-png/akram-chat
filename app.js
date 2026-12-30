@@ -510,7 +510,12 @@ const elements = {
   settingsRoomPrivacy: $("#settingsRoomPrivacy"), settingsRoomPassword: $("#settingsRoomPassword"),
   copyInviteButton: $("#copyInviteButton"), regenerateInviteButton: $("#regenerateInviteButton"),
   deleteRoomButton: $("#deleteRoomButton"), roomViewTabs: $("#roomViewTabs"),
-  roomMainView: $("#roomMainView"), roomGames: $("#games")
+  roomMainView: $("#roomMainView"), roomGames: $("#games"),
+  roomsSection: $("#rooms"), roomSectionEl: $("#room"), exitRoom: $("#exitRoomButton"),
+  gameBack: $("#gameBackButton"), gamesHead: $(".games-head"), gameCards: $(".game-cards"),
+  brand: $(".brand"), shareRoom: $("#shareRoomButton"), roomIdLabel: $("#roomIdLabel"),
+  toolbarGames: $("#toolbarGamesButton"), toolbarMenu: $("#toolbarMenuButton"),
+  emojiToggle: $("#emojiToggleButton"), emojiRow: $("#emojiRow"), toolbarChat: $("#toolbarChatButton")
 };
 
 
@@ -923,6 +928,8 @@ let roomSection = "all"; // mine | all | new — horizontal tabs, one section vi
 let roomView = "room"; // room | games — games live in their own slot inside the room
 let enteredRoomId = null; // null on app entry: no seats/mics/games shown until the user enters a room
 let micToolsRevealed = false;
+let screen = "home"; // home | room | games | game — one clean screen at a time, nothing stacked below
+let openGame = null; // set only on the game screen
 
 /* room-sections:start — pure logic, unit-tested in npm test */
 const CURRENT_USER_ID = "me";
@@ -988,8 +995,10 @@ function normalizeRoom(room) {
       if (derived > Date.UTC(2020, 0, 1) && derived <= Date.now() + 86400000) createdMs = derived;
     }
   }
+  const lockedSeats = [...new Set((Array.isArray(source.lockedSeats) ? source.lockedSeats : [])
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))];
   return {
-    ...source, ownerId, supervisorIds, adminIds: [...supervisorIds],
+    ...source, ownerId, supervisorIds, adminIds: [...supervisorIds], lockedSeats,
     createdAt: createdMs === null ? null : new Date(createdMs).toISOString(),
     owner: ownerId === CURRENT_USER_ID ? "أنت" : (ownerId === "dream-demo" ? "Dream" : "صاحب الغرفة"),
     mine: ownerId === CURRENT_USER_ID, listeners: 1
@@ -1101,23 +1110,62 @@ function renderRooms() {
     elements.roomsGrid.append(card);
   });
 }
+function micState() {
+  if (!microphone.stream) return "off";
+  return microphone.muted ? "muted" : "on";
+}
 function renderSeats() {
   elements.seats.replaceChildren();
-  if (enteredRoomId !== activeRoom().id) return; // entry screen: no seats, no mic icons
-  const userSeat = document.createElement("div"); userSeat.className = "seat owner-seat";
-  const avatar = document.createElement("div"); avatar.className = "seat-avatar";
-  avatar.style.setProperty("--seat-a","#7c5cff"); avatar.style.setProperty("--seat-b","#24124f");
-  avatar.innerHTML = avatarSvg(0);
-  const monogram = document.createElement("span"); monogram.className = "seat-monogram"; monogram.textContent = "أ";
-  avatar.append(monogram);
-  const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
-  const role = document.createElement("span"); role.className = "seat-role"; role.textContent = isRoomOwner(activeRoom()) ? "صاحب الغرفة · متحدث" : isRoomSupervisor(activeRoom()) ? "مشرف · متحدث" : "متحدث";
-  userSeat.append(avatar, label, role); elements.seats.append(userSeat);
-  for (let i=0;i<7;i+=1) {
-    const emptySeat = document.createElement("div"); emptySeat.className = "seat empty";
-    emptySeat.innerHTML = `<div class="seat-avatar">${avatarSvg(0,true)}</div><span class="seat-name">مقعد فارغ</span><span class="seat-role">بانتظار من ينضم</span>`;
-    elements.seats.append(emptySeat);
-  }
+  if (enteredRoomId !== activeRoom().id) return; // home screen: no seats, no mic icons
+  const state = micState();
+  const room = activeRoom();
+  const canManageSeats = isRoomOwner(room) || isRoomSupervisor(room);
+  const lockedSeats = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
+  const emptySeat = (num) => {
+    const locked = lockedSeats.has(num);
+    const seat = document.createElement(canManageSeats ? "button" : "div");
+    if (canManageSeats) seat.type = "button";
+    seat.className = `seat empty seat-mic${locked ? " seat-locked" : ""}${canManageSeats ? " seat-manageable" : ""}`;
+    seat.title = locked ? "مقعد مقفل من صاحب الغرفة" : "مقعد مايك فارغ ومفتوح";
+    if (canManageSeats) seat.setAttribute("aria-label", locked ? `فتح المقعد ${num}` : `قفل المقعد ${num}`);
+    const icon = locked
+      ? `<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
+      : `<svg aria-hidden="true"><use href="#icon-mic"/></svg>`;
+    seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span><span class="seat-role">${locked ? "مقعد مقفل" : "مقعد فارغ"}</span>`;
+    if (canManageSeats) {
+      seat.addEventListener("click", () => {
+        const current = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
+        if (current.has(num)) current.delete(num); else current.add(num);
+        room.lockedSeats = [...current].sort((a, b) => a - b);
+        saveRooms(); renderSeats();
+        showToast(current.has(num) ? `تم قفل المقعد ${num}` : `تم فتح المقعد ${num}`);
+      });
+    }
+    return seat;
+  };
+  const ownerSeat = () => {
+    const seat = document.createElement("div");
+    seat.className = `seat owner-seat mic-${state}${state === "on" ? " speaking" : ""}`;
+    const avatar = document.createElement("div"); avatar.className = "seat-avatar owner-avatar";
+    avatar.style.setProperty("--seat-a","#7c5cff"); avatar.style.setProperty("--seat-b","#24124f");
+    avatar.innerHTML = avatarSvg(0);
+    const monogram = document.createElement("span"); monogram.className = "seat-monogram"; monogram.textContent = "أ";
+    const micBadge = document.createElement("span");
+    micBadge.className = `seat-mic mic-${state}`;
+    micBadge.title = state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي";
+    micBadge.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg>`;
+    avatar.append(monogram, micBadge);
+    const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
+    const role = document.createElement("span"); role.className = "seat-role";
+    const relation = isRoomOwner(activeRoom()) ? "صاحب الغرفة" : isRoomSupervisor(activeRoom()) ? "مشرف" : "متحدث";
+    role.textContent = `${relation} · ${state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي"}`;
+    seat.append(avatar, label, role);
+    return seat;
+  };
+  // Top row (RTL visual: 1, 2, owner center, 4, 5) then mic row 6..10 — all open, empty, numbered mic seats.
+  [emptySeat(1), emptySeat(2), ownerSeat(), emptySeat(4), emptySeat(5),
+   emptySeat(6), emptySeat(7), emptySeat(8), emptySeat(9), emptySeat(10)]
+    .forEach((seat) => elements.seats.append(seat));
 }
 function renderChat() {
   const room = activeRoom();
@@ -1162,18 +1210,74 @@ function fillRoomSettings() {
   elements.roomSettingsHint.textContent = isRoomOwner(room) ? "أنت صاحب هذه الغرفة"
     : isRoomSupervisor(room) ? "عندك إشراف على هذه الغرفة" : "الإعدادات لصاحب الغرفة أو المشرف عليها";
 }
-function setRoomView(view) {
-  roomView = view === "games" ? "games" : "room";
-  const entered = enteredRoomId === activeRoom().id;
-  if (elements.roomViewTabs) elements.roomViewTabs.hidden = !entered;
-  if (elements.roomMainView) elements.roomMainView.hidden = !entered || roomView !== "room";
-  if (elements.roomGames) elements.roomGames.hidden = !entered || roomView !== "games";
+/* screen-state:start — pure logic, unit-tested in npm test */
+function screenVisibility(nextScreen, game) {
+  return {
+    rooms: nextScreen === "home",
+    room: nextScreen !== "home",
+    roomHead: nextScreen === "room" || nextScreen === "games",
+    roomTabs: nextScreen === "games",
+    roomMain: nextScreen === "room",
+    games: nextScreen === "games" || nextScreen === "game",
+    gamesList: nextScreen === "games",
+    gameBack: nextScreen === "game",
+    openPanel: nextScreen === "game" ? game : null
+  };
+}
+/* screen-state:end */
+function applyScreen() {
+  const entered = enteredRoomId !== null && enteredRoomId === activeRoom().id;
+  if (!entered) { screen = "home"; openGame = null; roomView = "room"; }
+  const vis = screenVisibility(screen, openGame);
+  document.body.dataset.screen = screen;
+  document.body.classList.toggle("in-room", entered);
+  if (elements.roomsSection) elements.roomsSection.hidden = !vis.rooms;
+  if (elements.roomSectionEl) elements.roomSectionEl.hidden = !vis.room;
+  const roomHead = document.querySelector(".room-head");
+  if (roomHead) roomHead.hidden = !vis.roomHead;
+  if (elements.roomViewTabs) elements.roomViewTabs.hidden = !vis.roomTabs;
+  if (elements.roomMainView) elements.roomMainView.hidden = !vis.roomMain;
+  if (elements.roomGames) elements.roomGames.hidden = !vis.games;
+  if (elements.gamesHead) elements.gamesHead.hidden = !vis.gamesList;
+  if (elements.gameCards) elements.gameCards.hidden = !vis.gamesList;
+  if (elements.gameBack) elements.gameBack.hidden = !vis.gameBack;
+  document.querySelectorAll("[data-game-panel]").forEach((panel) => {
+    const active = vis.openPanel !== null && panel.dataset.gamePanel === vis.openPanel;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  });
+  document.querySelectorAll("[data-game-tab]").forEach((tab) => {
+    tab.classList.toggle("active", screen === "game" && tab.dataset.gameTab === openGame);
+  });
   document.querySelectorAll("[data-room-view]").forEach((button) => {
-    const active = button.dataset.roomView === roomView;
+    const active = (screen === "games" || screen === "game") ? button.dataset.roomView === "games" : button.dataset.roomView === "room";
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
   });
-  if (!entered || roomView !== "games") audio.leaveGame();
+  if (elements.enterRoom) elements.enterRoom.hidden = true;
+  if (elements.enableMic) elements.enableMic.hidden = screen !== "room";
+  if (elements.micPanel) elements.micPanel.hidden = !(screen === "room" && microphone.stream);
+  if (screen !== "room") elements.roomSettingsForm.hidden = true;
+  if (screen !== "game") audio.leaveGame();
+}
+function goToScreen(next, game = null) {
+  screen = next;
+  openGame = next === "game" ? game : null;
+  roomView = (next === "games" || next === "game") ? "games" : "room";
+  applyScreen();
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
+function setRoomView(view) {
+  if (enteredRoomId !== activeRoom().id) { applyScreen(); return; }
+  goToScreen(view === "games" ? "games" : "room");
+}
+function exitRoom() {
+  if (microphone.stream) stopMicrophone(false);
+  enteredRoomId = null; micToolsRevealed = false; openGame = null; roomView = "room"; screen = "home";
+  elements.roomSettingsForm.hidden = true;
+  audio.leaveGame();
+  renderActiveRoom();
+  window.scrollTo({ top: 0, behavior: "auto" });
 }
 function renderActiveRoom() {
   const room = activeRoom();
@@ -1184,14 +1288,11 @@ function renderActiveRoom() {
   elements.roomInviteBadge.textContent = room.privacy === "private" ? room.inviteCode : "دخول مفتوح";
   elements.listenersCount.textContent = "أنت وحدك في الغرفة";
   elements.chatRoomName.textContent = room.name;
+  if (elements.roomIdLabel) elements.roomIdLabel.textContent = `ID: ${room.inviteCode || room.id}`;
   elements.activeRoomGameLabel.textContent = room.name;
   const entered = enteredRoomId === room.id;
-  document.body.classList.toggle("in-room", entered);
-  document.body.classList.toggle("mic-tools-open", entered && micToolsRevealed);
-  if (elements.enterRoom) elements.enterRoom.hidden = entered;
-  if (elements.enableMic) elements.enableMic.hidden = !entered || micToolsRevealed;
-  if (elements.micPanel) elements.micPanel.hidden = !entered || !micToolsRevealed;
-  setRoomView(roomView);
+  document.body.classList.toggle("mic-tools-open", entered && Boolean(microphone.stream));
+  applyScreen();
   renderRooms(); renderSeats(); renderChat(); fillRoomSettings(); saveRooms();
   const roomSection=document.querySelector("#room");
   if(roomSection && !prefersReducedMotion){ roomSection.classList.remove("room-enter"); void roomSection.offsetWidth; roomSection.classList.add("room-enter"); }
@@ -1210,12 +1311,12 @@ async function selectRoom(roomId, viaInvite = false) {
   }
   if (viaInvite) unlockedRooms.add(room.id);
   roomState.activeRoomId = room.id;
-  enteredRoomId = room.id; micToolsRevealed = false; roomView = "room";
+  enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; screen = "room"; openGame = null;
   elements.roomSettingsForm.hidden = true;
   renderActiveRoom();
   audio.play("chip");
   showToast(`دخلت غرفة ${room.name}`);
-  document.querySelector("#room").scrollIntoView({ behavior:"smooth", block:"start" });
+  window.scrollTo({ top: 0, behavior: "auto" });
   return true;
 }
 document.querySelectorAll("[data-room-section]").forEach((button) => {
@@ -1249,17 +1350,17 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
   const room = {
     id:`room-${Date.now()}`, name, topic:elements.newRoomTopic.value.trim() || "غرفة صوتية جديدة",
     privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(),
-    owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[],
+    owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[], lockedSeats:[],
     createdAt:new Date().toISOString(), mine:true,
     listeners:1, seed:roomState.rooms.length,
     colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
     chat:[roomChat("Dream",`تم إنشاء غرفة ${name}`,true)]
   };
-  roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id; enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; roomSection = "mine";
+  roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id; enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; screen = "room"; openGame = null; roomSection = "mine";
   elements.createRoomForm.reset(); elements.newRoomPasswordWrap.hidden = true; elements.createRoomForm.hidden = true;
   renderActiveRoom(); audio.play("win");
   showToast(privacy === "private" ? `تم إنشاء الغرفة الخاصة. رمز الدعوة ${room.inviteCode}` : "تم إنشاء الغرفة العامة");
-  document.querySelector("#room").scrollIntoView({ behavior:"smooth", block:"start" });
+  window.scrollTo({ top: 0, behavior: "auto" });
 });
 elements.joinRoomForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1299,15 +1400,39 @@ elements.deleteRoomButton.addEventListener("click", async () => {
   if (!window.confirm(`حذف غرفة «${room.name}» من هذا الجهاز؟`)) return;
   roomState.rooms = roomState.rooms.filter((item)=>item.id !== room.id);
   if (!roomState.rooms.length) roomState.rooms = defaultRooms();
-  roomState.activeRoomId = roomState.rooms[0].id; enteredRoomId = null; micToolsRevealed = false; roomView = "room";
+  roomState.activeRoomId = roomState.rooms[0].id; enteredRoomId = null; micToolsRevealed = false; roomView = "room"; screen = "home"; openGame = null;
   elements.roomSettingsForm.hidden = true; renderActiveRoom(); showToast("تم حذف الغرفة");
 });
 elements.enterRoom?.addEventListener("click", async () => {
   await selectRoom(activeRoom().id, true);
 });
-elements.enableMic?.addEventListener("click", () => {
-  micToolsRevealed = true; renderActiveRoom();
-  elements.micStatus.textContent = "الميك مغلق. لن يعمل إلا إذا ضغطت تشغيل اختبار الميك.";
+elements.exitRoom?.addEventListener("click", () => { exitRoom(); showToast("خرجت من الغرفة"); });
+elements.brand?.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (enteredRoomId !== null) exitRoom(); else goToScreen("home");
+});
+elements.gameBack?.addEventListener("click", () => { goToScreen("games"); });
+elements.shareRoom?.addEventListener("click", async () => {
+  const room = activeRoom();
+  const text = `غرفة Dream: ${room.name} — رمز الدعوة ${room.inviteCode}`;
+  try { await navigator.clipboard.writeText(text); showToast("تم نسخ بيانات مشاركة الغرفة"); }
+  catch (_) { window.prompt("بيانات مشاركة الغرفة:", text); }
+});
+elements.toolbarGames?.addEventListener("click", () => { if (screen === "room") goToScreen("games"); });
+elements.toolbarMenu?.addEventListener("click", () => { elements.roomSettingsToggle.click(); });
+elements.emojiToggle?.addEventListener("click", () => { if (elements.emojiRow) elements.emojiRow.hidden = !elements.emojiRow.hidden; });
+document.querySelectorAll("[data-emoji]").forEach((button) => {
+  button.addEventListener("click", () => { elements.chatInput.value += button.dataset.emoji; elements.chatInput.focus(); });
+});
+elements.toolbarChat?.addEventListener("click", () => { elements.chatInput.focus(); });
+elements.enableMic?.addEventListener("click", async () => {
+  if (screen !== "room" || enteredRoomId !== activeRoom().id) return;
+  if (!microphone.stream) { await startMicrophone(); return; }
+  microphone.muted = !microphone.muted;
+  microphone.stream.getAudioTracks().forEach((track) => { track.enabled = !microphone.muted; });
+  audio.setDucked(!microphone.muted);
+  setMicButtons(true);
+  elements.micStatus.textContent = microphone.muted ? "الميك مكتوم مؤقتاً." : "الميك يعمل للاختبار المحلي فقط، وصوتك لا يُرسل لأي شخص.";
 });
 elements.chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1348,6 +1473,16 @@ function setMicButtons(active) {
   elements.micMute.disabled = !active;
   elements.micStop.disabled = !active;
   elements.micMute.textContent = microphone.muted ? "إلغاء الكتم" : "كتم";
+  const state = micState();
+  if (elements.enableMic) {
+    elements.enableMic.setAttribute("aria-pressed", String(state === "on"));
+    elements.enableMic.classList.toggle("mic-on", state === "on");
+    elements.enableMic.classList.toggle("mic-muted", state === "muted");
+    elements.enableMic.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg><span>${state === "on" ? "كتم الميكروفون" : state === "muted" ? "إلغاء كتم الميكروفون" : "تفعيل الميكروفون"}</span>`;
+  }
+  document.body.classList.toggle("mic-tools-open", Boolean(microphone.stream));
+  if (elements.micPanel) elements.micPanel.hidden = !(screen === "room" && microphone.stream);
+  if (enteredRoomId !== null && enteredRoomId === activeRoom().id) renderSeats();
 }
 
 function updateMicMeter() {
@@ -1458,15 +1593,11 @@ function renderBetOptions() {
 
 document.querySelectorAll("[data-game-tab]").forEach((tab) => {
   tab.addEventListener("click", async () => {
-    if (enteredRoomId !== activeRoom().id || roomView !== "games") return;
+    if (enteredRoomId !== activeRoom().id || screen !== "games") return;
     await audio.ensure();
-    document.querySelectorAll("[data-game-tab]").forEach((item) => item.classList.toggle("active", item === tab));
-    document.querySelectorAll("[data-game-panel]").forEach((panel) => {
-      const active = panel.dataset.gamePanel === tab.dataset.gameTab;
-      panel.classList.toggle("active", active);
-      panel.hidden = !active;
-      if(active && !prefersReducedMotion){ panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
-    });
+    goToScreen("game", tab.dataset.gameTab);
+    const panel = document.querySelector(`[data-game-panel="${tab.dataset.gameTab}"]`);
+    if (panel && !prefersReducedMotion) { panel.classList.remove("panel-enter"); void panel.offsetWidth; panel.classList.add("panel-enter"); }
     audio.setCurrentGame(tab.dataset.gameTab); audio.setIntensity(0.34,1800);
     audio.play("click", tab.dataset.gameTab);
   });
@@ -2219,6 +2350,8 @@ const giftPhoto = document.querySelector("#giftPhoto");
 if (giftPhoto && window.DREAM_ART) giftPhoto.src = window.DREAM_ART.olympus;
 document.querySelectorAll("[data-wheel-icon]").forEach((el)=>{ el.innerHTML = gameSymbol(el.dataset.wheelIcon); });
 document.querySelectorAll("[data-choice-icon]").forEach((el)=>{ el.innerHTML = gameSymbol(el.dataset.choiceIcon); });
+screen = "home"; enteredRoomId = null; openGame = null;
+if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
 renderActiveRoom();
 renderBetOptions();
 renderWallet();

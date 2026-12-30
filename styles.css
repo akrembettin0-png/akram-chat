@@ -785,3 +785,89 @@ body:not(.in-room) #games,body:not(.in-room) #roomViewTabs{display:none!importan
   background:linear-gradient(145deg,#ffe28a,#f6c453 58%,#b97a16);box-shadow:0 12px 28px rgba(246,196,83,.24)}
 .room-games{margin-top:16px;padding:20px;border:1px solid rgba(246,196,83,.22);border-radius:22px;position:relative;z-index:1}
 .bottom-nav{grid-template-columns:repeat(3,1fr)}
+
+/* ===== Screen separation: one clean screen at a time, nothing stacked below ===== */
+[hidden]{display:none!important}
+.app{padding-bottom:28px}
+body[data-screen="home"] #room{display:none!important}
+body:not([data-screen="home"]) #rooms{display:none!important}
+body[data-screen="room"] #games,body[data-screen="games"] #roomMainView,body[data-screen="game"] #roomMainView{display:none!important}
+body[data-screen="game"] .room-head,body[data-screen="game"] #roomViewTabs,
+body[data-screen="game"] .games-head,body[data-screen="game"] .game-cards{display:none!important}
+body[data-screen="games"] .game-panel{display:none!important}
+/* Clean room screen: name, exit, mic seats, mic button, chat, games tab — nothing else. */
+body[data-screen="room"] .room-badges,body[data-screen="room"] #roomTopic,
+body[data-screen="room"] #giftButton,body[data-screen="room"] #roomSettingsToggle,
+body[data-screen="room"] .listeners-row,body[data-screen="games"] .room-badges,
+body[data-screen="games"] #roomTopic,body[data-screen="games"] #giftButton,
+body[data-screen="games"] #roomSettingsToggle{display:none!important}
+.exit-room-button{border:1px solid rgba(230,57,80,.5);background:rgba(80,10,24,.35);color:#ffb3c0;
+  border-radius:13px;padding:11px 18px;font-weight:950}
+.exit-room-button:hover{border-color:rgba(230,57,80,.85);background:rgba(110,14,34,.45)}
+.game-back-button{position:relative;z-index:2;border:1px solid var(--line-strong);background:rgba(0,0,0,.35);
+  color:var(--gold2);border-radius:13px;padding:11px 18px;font-weight:950;margin-bottom:14px}
+.game-back-button:hover{border-color:rgba(246,196,83,.7)}
+/* Mic seats */
+.seat-mic{position:absolute;bottom:-2px;inset-inline-end:-2px;width:32px;height:32px;display:grid;place-items:center;
+  border-radius:50%;border:2px solid #0b0f1b;z-index:3}
+.seat-mic svg{width:16px;height:16px}
+.seat-mic.mic-off{color:#ffb3c0;background:linear-gradient(145deg,#5b1220,#2a0a12)}
+.seat-mic.mic-muted{color:#ffe28a;background:linear-gradient(145deg,#6b4a08,#33240a)}
+.seat-mic.mic-on{color:#07130f;background:linear-gradient(145deg,#8ff5cf,#35d6a4)}
+.seat-mic.mic-empty{color:#8b93a8;background:linear-gradient(145deg,#202638,#0b0f1b);opacity:.55;filter:grayscale(.6)}
+.seat.owner-seat.mic-on .seat-avatar{border-color:rgba(53,214,164,.9)}
+.enable-mic-button{display:inline-flex;align-items:center;gap:9px}
+.enable-mic-button svg{width:19px;height:19px}
+.enable-mic-button.mic-on{background:linear-gradient(145deg,#8ff5cf,#35d6a4 55%,#15936f);color:#07130f}
+.enable-mic-button.mic-muted{background:linear-gradient(145deg,#ffe28a,#f6c453 55%,#b97a16)}
+
+/* ===== Room layout (reference spirit, Dream assets only) ===== */
+body[data-screen="room"] #giftButton,body[data-screen="room"] #roomSettingsToggle{display:inline-flex!important}
+.room-head{position:relative;z-index:2}
+.room-heading{background:linear-gradient(145deg,rgba(37,99,235,.34),rgba(13,17,30,.72));border:1px solid rgba(125,211,252,.34);
+  border-radius:999px;padding:10px 20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.room-heading h2{margin:0;font-size:1.18rem}
+.room-id-label{display:block;color:#bcd7ff;font-size:.76rem;font-weight:800;direction:ltr;text-align:right}
+.room-head-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);
+  background:rgba(255,255,255,.06);color:var(--text)}
+.room-head-icon svg{width:21px;height:21px}
+.exit-room-button{display:inline-flex;align-items:center;gap:7px}
+.exit-room-button svg{width:19px;height:19px}
+.seats-grid{grid-template-columns:repeat(5,1fr);max-width:820px;gap:20px 10px}
+.seat-avatar.empty-avatar{display:grid;place-items:center;color:#c7cede;
+  background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.16),transparent 38%),linear-gradient(150deg,rgba(148,163,255,.34),rgba(30,27,75,.55));
+  border:1px solid rgba(255,255,255,.22)}
+.seat-avatar.empty-avatar svg{width:44%;height:44%}
+.seat-number{display:block;margin-top:8px;font-weight:950;color:#e8e4f5}
+.owner-avatar{border:3px solid transparent;
+  background:linear-gradient(150deg,#2b1766,#120a2e) padding-box,linear-gradient(145deg,#ffe28a,#b97a16 45%,#fff0a6 70%,#8a5410) border-box;
+  box-shadow:0 0 0 3px rgba(246,196,83,.22),0 16px 36px rgba(0,0,0,.5),0 0 34px rgba(246,196,83,.3)}
+.owner-seat .seat-name{color:var(--gold2)}
+.room-chat{margin-top:18px}
+.chat-messages{max-height:34dvh;overflow-y:auto}
+.emoji-row{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.emoji-row button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:1.15rem;color:var(--gold2)}
+.room-toolbar{position:sticky;bottom:10px;z-index:5;display:flex;gap:8px;align-items:stretch;justify-content:space-between;
+  margin-top:16px;padding:10px;border-radius:22px;background:rgba(8,10,20,.82);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.room-toolbar>button{flex:1;min-width:0;display:grid;place-items:center;gap:3px;padding:9px 4px;border-radius:16px;
+  border:1px solid transparent;background:rgba(255,255,255,.05);font-size:.72rem;font-weight:900}
+.room-toolbar>button svg{width:23px;height:23px}
+.room-toolbar>button:hover{border-color:rgba(246,196,83,.45)}
+.room-toolbar .gift-button{color:#2a1800;background:linear-gradient(145deg,#ffe28a,#f6c453 55%,#d94f9e)}
+.room-toolbar .gift-button small{display:none}
+.room-toolbar .enable-mic-button{margin:0;color:#2a1800}
+.room-toolbar .sound-toggle{justify-content:center}
+.room-toolbar .sound-toggle span:last-child{font-size:.72rem}
+@media (max-width:640px){
+  .seats-grid{gap:16px 6px}
+  .seat-avatar{width:min(64px,16.5vw)}
+  .room-toolbar{gap:5px;padding:8px}
+  .room-toolbar>button{font-size:.64rem;padding:8px 2px}
+  .room-toolbar>button svg{width:20px;height:20px}
+  .exit-room-button span{display:none}
+}
+button.seat{background:none;border:0;padding:0;font:inherit;color:inherit}
+.seat-manageable{cursor:pointer}
+.seat-manageable:hover .empty-avatar{border-color:rgba(246,196,83,.65)}
+.seat-locked .empty-avatar{color:#ffb3c0;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.12),transparent 38%),linear-gradient(150deg,rgba(230,57,80,.3),rgba(42,10,18,.6))}
