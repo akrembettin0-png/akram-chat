@@ -266,7 +266,7 @@ async function moderate(action,userId){
  const endpoint={"remove-seat":"remove-seat","seat-ban":"seat-ban","seat-unban":"seat-unban","admin-mute":"admin-mute",kick:"kick",ban:"ban"}[action];
  if(!endpoint)return;
  if(["kick","ban","seat-ban"].includes(action)&&!confirm("تأكيد تنفيذ الإجراء؟"))return;
- await post(`/api/rooms/${roomId()}/${endpoint}`,{userId,enabled:action==="admin-mute"?!m.adminMuted:undefined});
+ await post(`/api/rooms/${roomId()}/${endpoint}`,{userId,muted:action==="admin-mute"?!m.adminMuted:undefined});
  await refreshRoomState();closePanel();toast("نُفذ الإجراء وسُجل في التدقيق");
 }
 async function showAdminList(kind){

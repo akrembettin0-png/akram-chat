@@ -25,6 +25,7 @@ for (const needle of [
   "webrtc_signal", "private_message", "room_state", "idempotencyKey:crypto.randomUUID()"
 ]) assert.ok(client.includes(needle), `voice/client guard missing ${needle}`);
 assert.ok(!client.includes("فاز ب"), "game-win messages must not be sent to server chat");
+assert.ok(client.includes('muted:action==="admin-mute"?!m.adminMuted:undefined'), "admin unmute must send muted:false to the server");
 
 // HTML/CSS hooks for server mode while preserving local standalone mode.
 for (const id of ["serverModeButton", "serverPanelOverlay", "serverProfileSaveButton", "newRoomSeatCount", "settingsRoomSeatCount"])
