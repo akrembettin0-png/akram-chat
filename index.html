@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Akram Chat - تطبيق محادثة عربي سريع ومتجاوب">
+  <title>Akram Chat | محادثاتي</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <aside class="sidebar" aria-label="قائمة المحادثات">
+      <header class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">A</div>
+          <div>
+            <h1>Akram Chat</h1>
+            <p>محادثاتك في مكان واحد</p>
+          </div>
+        </div>
+        <button class="icon-button" id="themeButton" type="button" aria-label="تبديل المظهر" title="تبديل المظهر">◐</button>
+      </header>
+
+      <div class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input id="searchInput" type="search" placeholder="ابحث في المحادثات..." autocomplete="off" aria-label="البحث في المحادثات">
+      </div>
+
+      <button class="new-chat-button" id="newChatButton" type="button">
+        <span aria-hidden="true">＋</span>
+        محادثة جديدة
+      </button>
+
+      <nav class="conversation-list" id="conversationList" aria-label="المحادثات"></nav>
+
+      <footer class="sidebar-footer">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>متصل الآن</span>
+        <button id="resetButton" type="button">إعادة تعيين البيانات</button>
+      </footer>
+    </aside>
+
+    <main class="chat-panel" aria-label="نافذة المحادثة">
+      <header class="chat-header">
+        <button class="icon-button back-button" id="backButton" type="button" aria-label="العودة إلى المحادثات">→</button>
+        <div class="avatar" id="activeAvatar" aria-hidden="true">أ</div>
+        <div class="chat-title">
+          <h2 id="activeName">اختر محادثة</h2>
+          <p id="activeStatus">ابدأ من القائمة الجانبية</p>
+        </div>
+        <div class="header-actions">
+          <button class="icon-button" id="clearChatButton" type="button" aria-label="مسح رسائل المحادثة" title="مسح الرسائل">⌫</button>
+          <button class="icon-button danger" id="deleteChatButton" type="button" aria-label="حذف المحادثة" title="حذف المحادثة">🗑</button>
+        </div>
+      </header>
+
+      <section class="messages" id="messages" aria-live="polite" aria-label="الرسائل"></section>
+
+      <div class="typing" id="typingIndicator" hidden>
+        <span></span><span></span><span></span>
+        <em>يكتب الآن...</em>
+      </div>
+
+      <form class="composer" id="composer">
+        <label class="sr-only" for="messageInput">اكتب رسالتك</label>
+        <textarea id="messageInput" rows="1" maxlength="2000" placeholder="اكتب رسالتك هنا..." autocomplete="off"></textarea>
+        <button class="send-button" id="sendButton" type="submit" aria-label="إرسال الرسالة">
+          <span>إرسال</span>
+          <span aria-hidden="true">➤</span>
+        </button>
+      </form>
+      <p class="composer-hint">اضغط Enter للإرسال، وShift + Enter لسطر جديد</p>
+    </main>
+  </div>
+
+  <dialog id="newChatDialog">
+    <form method="dialog" id="newChatForm">
+      <h2>محادثة جديدة</h2>
+      <label for="newChatName">اسم الشخص أو المجموعة</label>
+      <input id="newChatName" name="name" type="text" maxlength="60" required placeholder="مثال: أحمد">
+      <label for="newChatStatus">الحالة</label>
+      <input id="newChatStatus" name="status" type="text" maxlength="80" placeholder="مثال: متصل الآن">
+      <div class="dialog-actions">
+        <button class="secondary-button" value="cancel" formnovalidate>إلغاء</button>
+        <button class="primary-button" id="createChatButton" value="default">إنشاء المحادثة</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
