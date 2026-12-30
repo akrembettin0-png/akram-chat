@@ -133,7 +133,7 @@
       <div class="room-head">
         <div class="room-heading">
           <div class="room-badges">
-            <span class="live-pill"><i></i> مباشر تجريبي</span>
+            <span class="live-pill"><i></i> غرفة تجريبية فارغة</span>
             <span id="roomPrivacyBadge" class="privacy-badge"></span>
             <span id="roomInviteBadge" class="invite-badge"></span>
           </div>
@@ -167,15 +167,16 @@
         </div>
       </form>
 
-      <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المتحدثين"></div>
+      <button id="enterRoomButton" class="enter-room-button" type="button">دخول الغرفة</button>
+      <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المتحدثين" hidden></div>
 
-      <div class="listeners-row">
-        <div class="listener-avatars" aria-hidden="true"><span></span><span></span><span></span><span></span><span class="more">+128</span></div>
-        <p><svg aria-hidden="true"><use href="#icon-users"/></svg><strong id="listenersCount">132 مستمعاً</strong><span>في الغرفة الآن</span></p>
-        <button id="raiseHandButton" type="button"><svg aria-hidden="true"><use href="#icon-mic"/></svg> طلب الميك</button>
+      <div class="listeners-row" hidden>
+        <p><svg aria-hidden="true"><use href="#icon-users"/></svg><strong id="listenersCount">أنت وحدك في الغرفة</strong><span>لا يوجد أشخاص آخرون</span></p>
+        <button id="raiseHandButton" type="button">طلب الميك</button>
       </div>
+      <button id="enableMicButton" class="enable-mic-button" type="button" hidden>تفعيل الميكروفون</button>
 
-      <div class="mic-panel">
+      <div id="micPanel" class="mic-panel" hidden>
         <div class="mic-copy">
           <span class="mic-orb"><svg aria-hidden="true"><use href="#icon-mic"/></svg></span>
           <div><h3>اختبار الميكروفون</h3><p id="micStatus">الميك مغلق. لن يعمل إلا إذا ضغطت الزر.</p></div>
@@ -322,7 +323,7 @@
 
   <nav class="bottom-nav" aria-label="التنقل الرئيسي">
     <a href="#rooms"><svg aria-hidden="true"><use href="#icon-home"/></svg><span>الغرف</span></a>
-    <a href="#room"><svg aria-hidden="true"><use href="#icon-mic"/></svg><span>الصوت</span></a>
+    <a href="#room"><svg aria-hidden="true"><use href="#icon-users"/></svg><span>الغرفة</span></a>
     <a href="#games" class="nav-center"><svg aria-hidden="true"><use href="#icon-game"/></svg><span>الألعاب</span></a>
     <a href="#history"><svg aria-hidden="true"><use href="#icon-history"/></svg><span>السجل</span></a>
   </nav>

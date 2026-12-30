@@ -92,3 +92,9 @@ akram-chat/
 - لكل لعبة زر كتم مستقل يحفظ اختياره ولا يؤثر في الغرفة أو الألعاب الأخرى، إضافة إلى تحكم عام بالموسيقى والمؤثرات ومستوياتهما.
 - التحريك يشمل سقوطاً وانفجاراً وتتابعات، ضوء فواكه متباطئاً، عجلة بمؤشر نابض، بكرات تتوقف تباعاً، عملات وعدّاد ربح، مع احترام تقليل الحركة.
 - Win effects use one reusable canvas per panel (max 60 particles), staged sparks/coins, reused game-grid DOM, predecoded symbols, and transform/opacity-only hot-path animation to avoid win-frame stutter.- Each game has separate saved music and motion/win-SFX toggles. Music uses distinct 8-bar arrangements per game (epic Olympus, bright Fruit Party, suspenseful Lucky Fruit, swinging 777) with bounded WebAudio scheduling so it does not block animation frames.
+
+## تحديث الأداء والدخول (3.4.0)
+- أوليمبوس: رموز في أطلس واحد 4×3 (بلاطات 160px) مع خلايا ثابتة؛ التتابعات تغيّر موضع الخلفية فقط، وحلقة requestAnimationFrame واحدة لكل المراحل، ووضع أداء تكيفي يخفّض الجسيمات/العملات ودقة الكانفس عند هبوط الإطارات. تشخيص اختياري عبر `?fps=1`.
+- موسيقى اللعبة لا تبدأ عند فتح التطبيق أو استعادة الإعدادات أو أول تفاعل عام؛ تبدأ فقط عند دخول لوحة اللعبة/بدء اللعب، وتتلاشى عند الانتقال، وزرا الموسيقى والمؤثرات مستقلان لكل لعبة.
+- الغرف تبدأ فارغة: المستخدم وحده كصاحب/متحدث وبقية المقاعد «مقعد فارغ»، بلا أشخاص أو مستمعين أو دردشة وهمية.
+- شاشة الدخول بلا مقاعد أو أيقونات/أدوات ميكروفون؛ تظهر المقاعد بعد دخول الغرفة، وأدوات الميكروفون بعد اختيار «تفعيل الميكروفون» داخلها، والميكروفون مطفأ افتراضياً.
