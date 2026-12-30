@@ -1068,7 +1068,7 @@ function loadRooms() {
       // legacy rooms are not falsely counted in «الجديد»).
       const rooms = parsed.rooms.map((room) => normalizeRoom({
         ...room,
-        chat:(Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream")).slice(-60)
+        chat:(Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream") && !/^تم إنشاء غرفة\b/.test(String(entry.text||"").trim())).slice(-60)
       }));
       return { rooms, activeRoomId: parsed.activeRoomId || rooms[0].id };
     }
@@ -1384,12 +1384,12 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
     createdAt:new Date().toISOString(), mine:true,
     listeners:1, seed:roomState.rooms.length,
     colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
-    chat:[roomChat("Dream",`تم إنشاء غرفة ${name}`,true)]
+    chat:[]
   };
   roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id; enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; screen = "room"; openGame = null; roomSection = "mine";
   elements.createRoomForm.reset(); elements.newRoomPasswordWrap.hidden = true; elements.createRoomForm.hidden = true;
   renderActiveRoom(); audio.play("win");
-  showToast(privacy === "private" ? `تم إنشاء الغرفة الخاصة. رمز الدعوة ${room.inviteCode}` : "تم إنشاء الغرفة العامة");
+  showToast(privacy === "private" ? `الغرفة جاهزة. رمز الدعوة ${room.inviteCode}` : "الغرفة جاهزة");
   window.scrollTo({ top: 0, behavior: "auto" });
 });
 elements.joinRoomForm.addEventListener("submit", async (event) => {
