@@ -51,6 +51,8 @@
       <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
       <symbol id="icon-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m11.2 11.8 8-8M16 7l3 3M13.5 9.5l2.5 2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
       <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+      <symbol id="icon-private" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><rect x="9.2" y="9" width="5.6" height="4.6" rx="1" fill="currentColor"/><path d="M10.4 9V7.8a1.6 1.6 0 0 1 3.2 0V9" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+      <symbol id="icon-follow" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.6" fill="currentColor"/><path d="M3.5 20c.7-3.7 3.1-5.6 6.5-5.6 1.8 0 3.3.5 4.4 1.6M17.5 14v6M14.5 17h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
       <symbol id="icon-send" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></symbol>
     </defs>
   </svg>
@@ -168,8 +170,23 @@
         <button type="button" class="room-view-tab" role="tab" aria-selected="false" data-room-view="games"><svg aria-hidden="true"><use href="#icon-game"/></svg> الألعاب</button>
       </div>
       <div id="roomMainView" class="room-main-view" hidden>
+      <div class="room-social-bar" aria-label="صاحب الغرفة والخاص والمتابعة والموسيقى">
+        <button id="roomOwnerProfileButton" class="room-owner-chip" type="button" aria-label="فتح بروفيل صاحب الغرفة">
+          <span class="room-owner-avatar" aria-hidden="true">D</span>
+          <span class="room-owner-copy"><strong id="roomOwnerName">Dream</strong><small>صاحب الغرفة</small></span>
+        </button>
+        <button id="roomFollowButton" class="room-social-button follow-button" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-follow"/></svg><span>متابعة</span></button>
+        <button id="roomPrivateButton" class="room-social-button private-button" type="button" aria-label="الخاص"><svg aria-hidden="true"><use href="#icon-private"/></svg><span>الخاص</span></button>
+        <button id="roomMusicButton" class="room-social-button music-button" type="button" aria-label="تشغيل الموسيقى في الغرفة"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>الموسيقى</span></button>
+      </div>
       <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المايك في الغرفة"></div>
 
+      <div id="seatMenu" class="seat-menu" hidden role="menu" aria-label="خيارات مقعد المايك">
+        <strong id="seatMenuTitle">مقعد المايك</strong>
+        <button id="seatMoveButton" type="button" role="menuitem">انتقال</button>
+        <button id="seatLockButton" type="button" role="menuitem">إغلاق</button>
+        <button id="seatMenuCancel" type="button" role="menuitem">إلغاء</button>
+      </div>
       <div class="listeners-row">
         <p><svg aria-hidden="true"><use href="#icon-users"/></svg><strong id="listenersCount">أنت وحدك في الغرفة</strong><span>لا يوجد أشخاص آخرون</span></p>
         <button id="raiseHandButton" type="button" hidden>طلب الميك</button>
@@ -348,6 +365,51 @@
     <a href="#room"><svg aria-hidden="true"><use href="#icon-users"/></svg><span>الغرفة</span></a>
     <a href="#history"><svg aria-hidden="true"><use href="#icon-history"/></svg><span>السجل</span></a>
   </nav>
+
+
+  <div id="profileOverlay" class="dream-overlay" hidden>
+    <section class="dream-sheet profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profileName">
+      <button id="profileCloseButton" class="sheet-close" type="button" aria-label="إغلاق البروفيل">×</button>
+      <div id="profileAvatar" class="profile-avatar" aria-hidden="true">D</div>
+      <h2 id="profileName">Dream</h2>
+      <p id="profileMeta" class="profile-meta">مستخدم Dream</p>
+      <div class="profile-actions">
+        <button id="profileFollowButton" class="room-social-button follow-button" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-follow"/></svg><span>متابعة</span></button>
+        <button id="profilePrivateButton" class="room-social-button private-button" type="button" aria-label="الخاص"><svg aria-hidden="true"><use href="#icon-private"/></svg><span>الخاص</span></button>
+      </div>
+    </section>
+  </div>
+
+  <div id="privateOverlay" class="dream-overlay" hidden>
+    <section class="dream-sheet private-sheet" role="dialog" aria-modal="true" aria-labelledby="privateTitle">
+      <div class="sheet-head"><div><h2 id="privateTitle">الخاص</h2><p id="privateMeta">محادثة خاصة محلية</p></div><button id="privateCloseButton" class="sheet-close" type="button" aria-label="إغلاق الخاص">×</button></div>
+      <div id="privateMessages" class="private-messages" aria-live="polite"></div>
+      <form id="privateForm" class="chat-form">
+        <label class="sr-only" for="privateInput">اكتب رسالة خاصة</label>
+        <input id="privateInput" maxlength="240" autocomplete="off" placeholder="اكتب رسالة خاصة...">
+        <button type="submit" aria-label="إرسال الرسالة الخاصة"><svg aria-hidden="true"><use href="#icon-send"/></svg><span>إرسال</span></button>
+      </form>
+    </section>
+  </div>
+
+  <div id="musicOverlay" class="dream-overlay" hidden>
+    <section class="dream-sheet music-sheet" role="dialog" aria-modal="true" aria-labelledby="musicTitle">
+      <div class="sheet-head"><div><h2 id="musicTitle">موسيقى الغرفة</h2><p>أضف مقاطع من هاتفك وشغّلها هنا. لا تبدأ الموسيقى تلقائياً.</p></div><button id="musicCloseButton" class="sheet-close" type="button" aria-label="إغلاق مشغل الموسيقى">×</button></div>
+      <label class="music-add-button" for="musicFileInput"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span>إضافة موسيقى من الهاتف</span></label>
+      <input id="musicFileInput" class="sr-only" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.opus,.webm,.amr,.aiff,.aif,.wma">
+      <p id="musicStatus" class="music-status" role="status">لا توجد مقاطع بعد.</p>
+      <div class="music-now"><strong id="musicNowTitle">لا يوجد مقطع مختار</strong><span id="musicTime">0:00 / 0:00</span></div>
+      <input id="musicProgress" class="music-progress" type="range" min="0" max="1000" value="0" aria-label="تقدم المقطع">
+      <div class="music-controls">
+        <button id="musicPrevButton" type="button" aria-label="المقطع السابق">السابق</button>
+        <button id="musicPlayButton" class="music-play-button" type="button" aria-label="تشغيل أو إيقاف الموسيقى">تشغيل</button>
+        <button id="musicNextButton" type="button" aria-label="المقطع التالي">التالي</button>
+      </div>
+      <label class="music-volume" for="musicPlayerVolume"><span>الصوت</span><input id="musicPlayerVolume" type="range" min="0" max="100" value="80" aria-label="مستوى صوت مشغل الغرفة"></label>
+      <ol id="musicPlaylist" class="music-playlist" aria-label="قائمة تشغيل الغرفة"></ol>
+      <audio id="roomMusicAudio" preload="metadata"></audio>
+    </section>
+  </div>
 
   <div id="giftOverlay" class="gift-overlay" hidden aria-hidden="true">
     <div class="gift-stage">

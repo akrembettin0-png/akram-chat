@@ -892,3 +892,86 @@ button.seat{background:none;border:0;padding:0;font:inherit;color:inherit}
   .seats-grid .seat-mic svg{width:13px;height:13px}
 }
 @media (max-width:640px){.room{padding:16px 12px}}
+
+/* ===== Fixed room, social actions, private/profile/music sheets ===== */
+body[data-screen="room"]{height:100dvh;overflow:hidden}
+body[data-screen="room"] .app{height:100dvh;min-height:0;padding:8px 10px;gap:8px;grid-template-rows:auto minmax(0,1fr)}
+body[data-screen="room"] .topbar{position:relative;top:auto;padding:7px 9px}
+body[data-screen="room"] .brand-mark{width:40px;height:40px}
+body[data-screen="room"] .brand-copy small{display:none}
+body[data-screen="room"] #room{height:100%;min-height:0;padding:12px;display:flex;flex-direction:column;overflow:hidden}
+body[data-screen="room"] .room-head{flex:0 0 auto}
+body[data-screen="room"] #roomMainView{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+body[data-screen="room"] .seats-grid{flex:0 0 auto;margin:10px auto 6px;gap:9px 5px}
+body[data-screen="room"] .seat-avatar{width:min(52px,100%)}
+body[data-screen="room"] .room-chat{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:8px}
+body[data-screen="room"] .chat-messages{flex:1 1 auto;min-height:0;height:auto;max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+body[data-screen="room"] .chat-form{flex:0 0 auto}
+body[data-screen="room"] .room-toolbar{flex:0 0 auto;position:relative;bottom:auto;margin-top:8px}
+body[data-screen="room"] .emoji-row{flex:0 0 auto;margin-top:6px}
+body[data-screen="room"] .room-settings{max-height:38dvh;overflow-y:auto}
+.room-social-bar{position:relative;z-index:3;display:grid;grid-template-columns:minmax(0,1.45fr) repeat(3,minmax(0,.78fr));gap:6px;margin-top:10px}
+.room-owner-chip,.room-social-button{min-width:0;border:1px solid var(--line);border-radius:14px;background:rgba(0,0,0,.28);color:var(--text);font-weight:900}
+.room-owner-chip{display:flex;align-items:center;gap:8px;padding:6px 9px;text-align:right}
+.room-owner-avatar,.profile-avatar{display:grid;place-items:center;border-radius:50%;color:#fff;background:radial-gradient(circle at 34% 26%,#d8ccff,#7c5cff 48%,#24124f);border:1px solid rgba(246,196,83,.55);box-shadow:0 8px 20px rgba(0,0,0,.36)}
+.room-owner-avatar{width:34px;height:34px;flex:0 0 auto;font-weight:950}
+.room-owner-copy{display:grid;min-width:0;line-height:1.15}.room-owner-copy strong,.room-owner-copy small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-owner-copy small{color:var(--muted);font-size:.66rem}
+.room-social-button{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;font-size:.74rem}
+.room-social-button svg{width:18px;height:18px;flex:0 0 auto}
+.room-social-button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.follow-button[aria-pressed="true"]{color:#07130f;background:linear-gradient(145deg,#8ff5cf,#35d6a4);border-color:rgba(143,245,207,.65)}
+.private-button{color:#bdefff}.music-button{color:#ffe2a0}
+.seat-menu{position:relative;z-index:6;display:grid;grid-template-columns:1fr repeat(3,auto);align-items:center;gap:7px;margin:4px 0 8px;padding:9px;border-radius:16px;background:rgba(8,10,20,.94);border:1px solid rgba(246,196,83,.4);box-shadow:0 16px 36px rgba(0,0,0,.44)}
+.seat-menu button{border:1px solid var(--line);border-radius:11px;padding:8px 12px;background:rgba(255,255,255,.06);font-weight:950}
+.seat-menu #seatMoveButton{color:#07130f;background:linear-gradient(145deg,#8ff5cf,#35d6a4)}
+.seat-menu #seatLockButton{color:#ffb3c0}
+.seat.current-seat .seat-avatar{outline:2px solid rgba(53,214,164,.75);outline-offset:3px}
+button.seat.user-seat{cursor:pointer}
+.dream-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:end center;padding:12px;background:rgba(2,4,9,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.dream-sheet{position:relative;width:min(560px,100%);max-height:min(88dvh,760px);overflow-y:auto;border:1px solid rgba(246,196,83,.32);border-radius:24px;padding:20px;background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.018)),#0b0f1d;box-shadow:0 30px 80px rgba(0,0,0,.62)}
+.sheet-close{position:absolute;top:12px;inset-inline-end:12px;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);font-size:1.35rem;line-height:1}
+.sheet-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding-inline-end:44px}
+.sheet-head h2{margin-bottom:4px}.sheet-head p{color:var(--muted);line-height:1.6}
+.profile-sheet{text-align:center}.profile-avatar{width:92px;height:92px;margin:8px auto 14px;font-size:2rem;font-weight:950}
+.profile-meta{color:var(--muted)}
+.profile-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.profile-actions .room-social-button{padding:12px 8px;font-size:.9rem}
+.private-sheet{display:flex;flex-direction:column;min-height:min(620px,88dvh)}
+.private-messages{flex:1;min-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:13px;border-radius:17px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.private-line{max-width:86%;padding:9px 12px;border-radius:15px;line-height:1.6;background:rgba(255,255,255,.06);align-self:flex-start;overflow-wrap:anywhere}
+.private-line.mine{align-self:flex-end;background:linear-gradient(145deg,rgba(124,92,255,.55),rgba(76,43,179,.45))}
+.private-empty{margin:auto;color:var(--muted);text-align:center;line-height:1.7}
+.music-add-button{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:15px;cursor:pointer;color:#2a1800;font-weight:950;background:linear-gradient(145deg,#fff0a6,#f6c453 52%,#c98a22)}
+.music-add-button svg{width:20px;height:20px}
+.music-status{color:var(--muted);line-height:1.65;margin:12px 0}
+.music-now{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.music-now strong{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-now span{color:var(--muted);font-variant-numeric:tabular-nums;direction:ltr}
+.music-progress,.music-volume input{width:100%;accent-color:var(--gold)}
+.music-controls{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;margin:10px 0}
+.music-controls button{border:1px solid var(--line);border-radius:14px;padding:12px 8px;background:rgba(255,255,255,.06);font-weight:950}
+.music-controls .music-play-button{color:#2a1800;background:linear-gradient(145deg,#ffe28a,#f6c453)}
+.music-volume{display:flex;align-items:center;gap:12px;color:var(--muted);font-weight:900}
+.music-playlist{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:7px}
+.music-track{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.035)}
+.music-track.active{border-color:rgba(246,196,83,.62);background:rgba(246,196,83,.08)}
+.music-track-main{min-width:0;text-align:right;border:0;background:transparent;color:var(--text);display:grid;gap:2px}
+.music-track-main strong,.music-track-main small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-track-main small{color:var(--muted)}
+.music-delete{border:1px solid rgba(230,57,80,.42);border-radius:11px;padding:8px 10px;background:rgba(230,57,80,.1);color:#ffb3bf;font-weight:950}
+@media (max-width:420px){
+  .room-social-bar{grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,.72fr));gap:4px}
+  .room-social-button{font-size:.66rem;padding:7px 2px}.room-social-button svg{width:16px;height:16px}
+  .room-owner-chip{padding:5px 6px;gap:5px}.room-owner-avatar{width:30px;height:30px}
+  .seat-menu{grid-template-columns:1fr repeat(3,auto);gap:4px;padding:7px}.seat-menu button{padding:7px 8px;font-size:.76rem}
+  body[data-screen="room"] .room-heading{padding:7px 13px}body[data-screen="room"] .room-heading h2{font-size:1rem}
+}
+/* Olympus phone-light mode: keep art, remove costly live compositing */
+@media (max-width:760px){
+  body.olympus-running .ambient,body.olympus-running .grain,body.olympus-running .scene-decor{display:none!important}
+  body.olympus-running .glass,body.olympus-running .game-panel,body.olympus-running .machine-frame{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}
+  body.olympus-running .game-panel::before,body.olympus-running .game-panel::after{display:none!important}
+  body.olympus-running .olympus-cell{box-shadow:none!important}
+  body.olympus-running .olympus-sprite{filter:none!important;will-change:transform,opacity}
+}

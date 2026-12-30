@@ -251,14 +251,14 @@ class DreamAudioEngine {
     this.musicWasPlaying=true;
     this.nextStepTime=Math.max(this.nextStepTime, this.context.currentTime+0.06);
     const tick=()=>this.scheduleAhead();
-    tick(); this.schedulerTimer=window.setInterval(tick,50);
+    tick(); this.schedulerTimer=window.setInterval(tick,80);
   }
   stopScheduler() { if(this.schedulerTimer) window.clearInterval(this.schedulerTimer); this.schedulerTimer=null; }
   scheduleAhead() {
     if (!this.activeMusicGame || !this.currentTrack || !this.context || this.context.state!=="running") return;
     const track=DREAM_TRACKS[this.currentTrack], stepDur=60/track.bpm/4;
     let guard=0;
-    while (this.nextStepTime < this.context.currentTime+0.22 && guard<8) {
+    while (this.nextStepTime < this.context.currentTime+0.30 && guard<6) {
       if (this.enabled && this.musicEnabled && !this.isGameMusicMuted(this.currentTrack)) {
         const swing=(this.stepIndex%2===1)?stepDur*track.swing:0;
         this.scheduleStep(this.stepIndex,this.nextStepTime+swing,track);
@@ -299,7 +299,7 @@ class DreamAudioEngine {
     if (inten>0.62 && track.stab.includes(s)) chord.slice(1,4).forEach((offset,i)=>this.musicNote(root+12+offset,time+i*0.012,0.26,"sawtooth",0.02,0.014,i*5-5,"brass"));
   }
   musicNote(midi,time,duration,type,volume,attack=0.01,detune=0,role="lead") {
-    if (!this.context || this.musicVoices.size>=36) return;
+    if (!this.context || this.musicVoices.size>=24) return;
     try {
       const gain=this.context.createGain(), filter=this.context.createBiquadFilter();
       const baseFilter=this.currentTrack==="luckyFruit"?2100:this.currentTrack==="olympus"?2800:3800;
@@ -515,7 +515,21 @@ const elements = {
   gameBack: $("#gameBackButton"), gamesHead: $(".games-head"), gameCards: $(".game-cards"),
   brand: $(".brand"), shareRoom: $("#shareRoomButton"), roomIdLabel: $("#roomIdLabel"),
   toolbarGames: $("#toolbarGamesButton"), toolbarMenu: $("#toolbarMenuButton"),
-  emojiToggle: $("#emojiToggleButton"), emojiRow: $("#emojiRow"), toolbarChat: $("#toolbarChatButton")
+  emojiToggle: $("#emojiToggleButton"), emojiRow: $("#emojiRow"), toolbarChat: $("#toolbarChatButton"),
+  roomOwnerProfile: $("#roomOwnerProfileButton"), roomOwnerName: $("#roomOwnerName"),
+  roomFollow: $("#roomFollowButton"), roomPrivate: $("#roomPrivateButton"), roomMusic: $("#roomMusicButton"),
+  seatMenu: $("#seatMenu"), seatMenuTitle: $("#seatMenuTitle"), seatMove: $("#seatMoveButton"),
+  seatLock: $("#seatLockButton"), seatMenuCancel: $("#seatMenuCancel"),
+  profileOverlay: $("#profileOverlay"), profileClose: $("#profileCloseButton"), profileAvatar: $("#profileAvatar"),
+  profileName: $("#profileName"), profileMeta: $("#profileMeta"), profileFollow: $("#profileFollowButton"),
+  profilePrivate: $("#profilePrivateButton"), privateOverlay: $("#privateOverlay"), privateClose: $("#privateCloseButton"),
+  privateTitle: $("#privateTitle"), privateMeta: $("#privateMeta"), privateMessages: $("#privateMessages"),
+  privateForm: $("#privateForm"), privateInput: $("#privateInput"),
+  musicOverlay: $("#musicOverlay"), musicClose: $("#musicCloseButton"), musicFileInput: $("#musicFileInput"),
+  musicStatus: $("#musicStatus"), musicNowTitle: $("#musicNowTitle"), musicTime: $("#musicTime"),
+  musicProgress: $("#musicProgress"), musicPrev: $("#musicPrevButton"), musicPlay: $("#musicPlayButton"),
+  musicNext: $("#musicNextButton"), musicPlayerVolume: $("#musicPlayerVolume"),
+  musicPlaylist: $("#musicPlaylist"), roomMusicAudio: $("#roomMusicAudio")
 };
 
 
@@ -635,9 +649,10 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 const motionWait = (ms) => wait(prefersReducedMotion ? Math.min(ms, 90) : ms);
 
 /* ---------- محرك مؤثرات فوز خفيف: Canvas واحد لكل لوحة، بلا مئات عناصر DOM ---------- */
-const DREAM_FX_MAX_PARTICLES = 24;
+const DREAM_FX_MAX_PARTICLES = 18;
 // Adaptive Olympus quality: 0=full, 1=balanced, 2=light. Downgrades only, to avoid oscillation.
-const olympusPerf = { level: 0, emaMs: 16.7, frames: 0, slowFrames: 0 };
+const olympusPhoneLight = window.matchMedia("(max-width: 760px)").matches || (navigator.hardwareConcurrency || 8) <= 4;
+const olympusPerf = { level: olympusPhoneLight ? 2 : 0, emaMs: 16.7, frames: 0, slowFrames: 0 };
 function noteOlympusFrame(dtMs) {
   if (!(dtMs > 0) || dtMs > 250) return;
   olympusPerf.emaMs = olympusPerf.emaMs * 0.92 + dtMs * 0.08;
@@ -726,7 +741,7 @@ function fxSpawn(panel, kind, requested) {
   if (!panel || prefersReducedMotion) return;
   const fx = fxState(panel); fxResize(panel, fx);
   const isOlympus = panel.id === "panel-olympus";
-  const kindCap = isOlympus ? (kind === "coin" ? [6,5,3][olympusPerf.level] : [14,10,7][olympusPerf.level]) : (kind === "coin" ? 8 : 16);
+  const kindCap = isOlympus ? (kind === "coin" ? [4,3,2][olympusPerf.level] : [10,7,5][olympusPerf.level]) : (kind === "coin" ? 6 : 12);
   // A new batch replaces the previous batch of the same kind; batches never stack.
   fx.particles = fx.particles.filter((p) => p.kind !== kind);
   const room = Math.max(0, DREAM_FX_MAX_PARTICLES - fx.particles.length);
@@ -1008,10 +1023,11 @@ function mergeDuplicateRoom(keeper, duplicate) {
   ]).filter((id) => id !== merged.ownerId);
   merged.supervisorIds = supervisorIds;
   merged.adminIds = [...supervisorIds];
+  merged.currentSeat = sanitizeCurrentSeat(keeper.currentSeat ?? duplicate.currentSeat, []);
   merged.lockedSeats = [...new Set([
     ...(Array.isArray(keeper.lockedSeats) ? keeper.lockedSeats : []),
     ...(Array.isArray(duplicate.lockedSeats) ? duplicate.lockedSeats : [])
-  ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))].sort((a, b) => a - b);
+  ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 10 && n !== merged.currentSeat))].sort((a, b) => a - b);
 
   const chatByKey = new Map();
   [...(Array.isArray(duplicate.chat) ? duplicate.chat : []), ...(Array.isArray(keeper.chat) ? keeper.chat : [])]
@@ -1020,9 +1036,8 @@ function mergeDuplicateRoom(keeper, duplicate) {
       const key = `${entry.at || ""}\u0000${entry.name || ""}\u0000${entry.text || ""}`;
       chatByKey.set(key, entry);
     });
-  merged.chat = [...chatByKey.values()]
-    .sort((a, b) => (Date.parse(a.at || "") || 0) - (Date.parse(b.at || "") || 0))
-    .slice(-60);
+  merged.chat = cleanRoomChat([...chatByKey.values()]
+    .sort((a, b) => (Date.parse(a.at || "") || 0) - (Date.parse(b.at || "") || 0)));
 
   const created = [roomCreatedAtMs(keeper), roomCreatedAtMs(duplicate)].filter((value) => value !== null);
   if (created.length) merged.createdAt = new Date(Math.min(...created)).toISOString();
@@ -1128,6 +1143,36 @@ function roomAgeLabel(room, now = Date.now()) {
   const days = Math.floor(hours / 24);
   return `فُتحت قبل ${days} يوم`;
 }
+function isWinChatMessage(entry) {
+  const text = String(entry && entry.text || "").trim();
+  return Boolean(entry && entry.system) && (
+    /فاز\s+ب/.test(text) || /^فزت\s+ب/.test(text) || /عملة في أوليمبوس/.test(text) ||
+    /حفلة الفواكه وقفت على/.test(text) || /انفتح جاكبوت 777/.test(text) ||
+    /فازت!.*عملة/.test(text) || /ربحت\s+.*عملة/.test(text)
+  );
+}
+function cleanRoomChat(chat) {
+  return (Array.isArray(chat) ? chat : [])
+    .filter((entry) => entry && typeof entry === "object" && !isWinChatMessage(entry)
+      && !/^تم إنشاء غرفة\b/.test(String(entry.text || "").trim()))
+    .slice(-60);
+}
+function sanitizeCurrentSeat(value, lockedSeats = []) {
+  const seat = Number.isInteger(value) && value >= 1 && value <= 10 ? value : 3;
+  return lockedSeats.includes(seat) ? 3 : seat;
+}
+function moveToSeat(room, seatNumber) {
+  if (!room || !Number.isInteger(seatNumber) || seatNumber < 1 || seatNumber > 10) return false;
+  const locked = Array.isArray(room.lockedSeats) ? room.lockedSeats : [];
+  if (locked.includes(seatNumber)) return false;
+  room.currentSeat = seatNumber;
+  return true;
+}
+function toggleFollowId(following, userId) {
+  const list = sanitizeIdList(following);
+  if (!userId || userId === CURRENT_USER_ID) return list;
+  return list.includes(userId) ? list.filter((id) => id !== userId) : [...list, userId];
+}
 function normalizeRoom(room) {
   const source = room && typeof room === "object" ? room : {};
   const supervisorIds = sanitizeIdList([...sanitizeIdList(source.supervisorIds), ...sanitizeIdList(source.adminIds)]);
@@ -1145,10 +1190,13 @@ function normalizeRoom(room) {
       if (derived > Date.UTC(2020, 0, 1) && derived <= Date.now() + 86400000) createdMs = derived;
     }
   }
-  const lockedSeats = [...new Set((Array.isArray(source.lockedSeats) ? source.lockedSeats : [])
+  let lockedSeats = [...new Set((Array.isArray(source.lockedSeats) ? source.lockedSeats : [])
     .filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))];
+  const currentSeat = sanitizeCurrentSeat(source.currentSeat, lockedSeats);
+  lockedSeats = lockedSeats.filter((n) => n !== currentSeat);
   return {
-    ...source, ownerId, supervisorIds, adminIds: [...supervisorIds], lockedSeats,
+    ...source, ownerId, supervisorIds, adminIds: [...supervisorIds], lockedSeats, currentSeat,
+    chat: cleanRoomChat(source.chat),
     createdAt: createdMs === null ? null : new Date(createdMs).toISOString(),
     owner: ownerId === CURRENT_USER_ID ? "أنت" : (ownerId === "dream-demo" ? "Dream" : "صاحب الغرفة"),
     mine: ownerId === CURRENT_USER_ID, listeners: 1
@@ -1166,7 +1214,7 @@ function roomChat(name, text, system = false) { return { name, text, system, at:
 function defaultRooms() {
   const demo = (id,name,topic,privacy,password,inviteCode,colors) => ({
     id, name, topic: `${topic} — غرفة تجريبية فارغة`, privacy, password, inviteCode,
-    owner:"Dream", ownerId:"dream-demo", supervisorIds:[], adminIds:[], createdAt:null,
+    owner:"Dream", ownerId:"dream-demo", supervisorIds:[], adminIds:[], lockedSeats:[], currentSeat:3, createdAt:null,
     mine:false, listeners:1, seed:0, colors,
     chat:[roomChat("Dream","هذه غرفة تجريبية فارغة. أنت وحدك هنا حتى ينضم أشخاص حقيقيون.",true)]
   });
@@ -1188,7 +1236,7 @@ function loadRooms() {
       // legacy rooms are not falsely counted in «الجديد»).
       const normalizedRooms = parsed.rooms.map((room) => normalizeRoom({
         ...room,
-        chat:(Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream") && !/^تم إنشاء غرفة\b/.test(String(entry.text||"").trim())).slice(-60)
+        chat:cleanRoomChat((Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream")))
       }));
       // One owned room per user: collapse saved duplicates for the same owner,
       // preferring the room that was active/entered, then latest activity.
@@ -1297,39 +1345,51 @@ function micState() {
   if (!microphone.stream) return "off";
   return microphone.muted ? "muted" : "on";
 }
+let selectedSeatNumber = null;
+function closeSeatMenu() {
+  selectedSeatNumber = null;
+  if (elements.seatMenu) elements.seatMenu.hidden = true;
+}
+function openSeatMenu(num) {
+  const room = activeRoom();
+  if (num === sanitizeCurrentSeat(room.currentSeat, room.lockedSeats || [])) { closeSeatMenu(); return; }
+  selectedSeatNumber = num;
+  const locked = (room.lockedSeats || []).includes(num);
+  const canManage = isRoomOwner(room) || isRoomSupervisor(room);
+  elements.seatMenuTitle.textContent = `مقعد المايك ${num}${locked ? " — مقفل" : ""}`;
+  elements.seatMove.disabled = locked;
+  elements.seatMove.textContent = "انتقال";
+  elements.seatLock.disabled = !canManage;
+  elements.seatLock.textContent = locked ? "فتح" : "إغلاق";
+  elements.seatLock.title = canManage ? "" : "الإغلاق والفتح لصاحب الغرفة أو المشرف";
+  elements.seatMenu.hidden = false;
+}
 function renderSeats() {
   elements.seats.replaceChildren();
-  if (enteredRoomId !== activeRoom().id) return; // home screen: no seats, no mic icons
+  if (enteredRoomId !== activeRoom().id) { closeSeatMenu(); return; }
   const state = micState();
   const room = activeRoom();
-  const canManageSeats = isRoomOwner(room) || isRoomSupervisor(room);
+  room.currentSeat = sanitizeCurrentSeat(room.currentSeat, room.lockedSeats || []);
   const lockedSeats = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
   const emptySeat = (num) => {
     const locked = lockedSeats.has(num);
-    const seat = document.createElement(canManageSeats ? "button" : "div");
-    if (canManageSeats) seat.type = "button";
-    seat.className = `seat empty mic-seat-empty${locked ? " seat-locked" : ""}${canManageSeats ? " seat-manageable" : ""}`;
-    seat.title = locked ? "مقعد مقفل من صاحب الغرفة" : "مقعد مايك فارغ ومفتوح";
-    if (canManageSeats) seat.setAttribute("aria-label", locked ? `فتح المقعد ${num}` : `قفل المقعد ${num}`);
+    const seat = document.createElement("button");
+    seat.type = "button";
+    seat.className = `seat empty mic-seat-empty${locked ? " seat-locked" : ""} seat-manageable`;
+    seat.title = locked ? "مقعد مقفل — اضغط لعرض الخيارات" : "مقعد مايك فارغ — اضغط للانتقال أو الإغلاق";
+    seat.setAttribute("aria-label", `خيارات مقعد المايك ${num}${locked ? " المقفل" : ""}`);
     const icon = locked
       ? `<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
       : `<svg aria-hidden="true"><use href="#icon-mic"/></svg>`;
     seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span><span class="seat-role">${locked ? "مقفل" : "فارغ"}</span>`;
-    if (canManageSeats) {
-      seat.addEventListener("click", () => {
-        const current = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
-        if (current.has(num)) current.delete(num); else current.add(num);
-        room.lockedSeats = [...current].sort((a, b) => a - b);
-        touchRoom(room);
-        saveRooms(); renderSeats();
-        showToast(current.has(num) ? `تم قفل المقعد ${num}` : `تم فتح المقعد ${num}`);
-      });
-    }
+    seat.addEventListener("click", () => openSeatMenu(num));
     return seat;
   };
-  const ownerSeat = () => {
-    const seat = document.createElement("div");
-    seat.className = `seat owner-seat mic-${state}${state === "on" ? " speaking" : ""}`;
+  const userSeat = (num) => {
+    const seat = document.createElement("button");
+    seat.type = "button";
+    seat.className = `seat owner-seat user-seat current-seat mic-${state}${state === "on" ? " speaking" : ""}`;
+    seat.setAttribute("aria-label", `بروفيلك — أنت في مقعد المايك ${num}`);
     const avatar = document.createElement("div"); avatar.className = "seat-avatar owner-avatar";
     avatar.style.setProperty("--seat-a","#7c5cff"); avatar.style.setProperty("--seat-b","#24124f");
     avatar.innerHTML = avatarSvg(0);
@@ -1341,15 +1401,15 @@ function renderSeats() {
     avatar.append(monogram, micBadge);
     const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
     const role = document.createElement("span"); role.className = "seat-role";
-    const relation = isRoomOwner(activeRoom()) ? "صاحب الغرفة" : isRoomSupervisor(activeRoom()) ? "مشرف" : "متحدث";
-    role.textContent = relation; role.title = state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي";
+    role.textContent = `${num} · ${isRoomOwner(room) ? "صاحب الغرفة" : isRoomSupervisor(room) ? "مشرف" : "متحدث"}`;
     seat.append(avatar, label, role);
+    seat.addEventListener("click", () => openProfile(currentUserProfile()));
     return seat;
   };
-  // Top row (RTL visual: 1, 2, owner center, 4, 5) then mic row 6..10 — all open, empty, numbered mic seats.
-  [emptySeat(1), emptySeat(2), ownerSeat(), emptySeat(4), emptySeat(5),
-   emptySeat(6), emptySeat(7), emptySeat(8), emptySeat(9), emptySeat(10)]
-    .forEach((seat) => elements.seats.append(seat));
+  for (let num = 1; num <= 10; num += 1) {
+    elements.seats.append(num === room.currentSeat ? userSeat(num) : emptySeat(num));
+  }
+  if (selectedSeatNumber !== null) openSeatMenu(selectedSeatNumber);
 }
 function renderChat() {
   const room = activeRoom();
@@ -1358,12 +1418,15 @@ function renderChat() {
     const line = document.createElement("div");
     line.className = `chat-line${entry.system ? " system" : ""}`;
     const strong = document.createElement("strong"); strong.textContent = `${entry.name}: `;
+    strong.title = "فتح البروفيل"; strong.style.cursor = "pointer";
+    strong.addEventListener("click", () => openProfile(entry.name === "أنت" ? currentUserProfile() : dreamProfile()));
     line.append(strong, document.createTextNode(entry.text));
     elements.chatMessages.append(line);
   });
   elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
 }
 function addChat(name, text, system = false) {
+  if (isWinChatMessage({ name, text, system })) return; // game results stay in-game/history, never room chat
   const room = activeRoom();
   room.chat = Array.isArray(room.chat) ? room.chat : [];
   const entry = roomChat(name, text, system);
@@ -1381,6 +1444,307 @@ function addChat(name, text, system = false) {
     elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
   }, 420);
 }
+/* ---------- الخاص والمتابعة والبروفيل ---------- */
+const SOCIAL_KEY = "dream-social-v1";
+function loadSocialState() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(SOCIAL_KEY) || "null");
+    if (parsed && typeof parsed === "object") {
+      return {
+        following: sanitizeIdList(parsed.following).filter((id) => id !== CURRENT_USER_ID),
+        privateChats: parsed.privateChats && typeof parsed.privateChats === "object" ? parsed.privateChats : {}
+      };
+    }
+  } catch (_) {}
+  return { following: [], privateChats: {} };
+}
+let socialState = loadSocialState();
+let profileUser = null;
+let privateUser = null;
+function saveSocialState() {
+  try { window.localStorage.setItem(SOCIAL_KEY, JSON.stringify(socialState)); } catch (_) {}
+}
+function currentUserProfile() {
+  return { id: CURRENT_USER_ID, name: "أنت", meta: "بروفيلك في Dream", initial: "أ" };
+}
+function dreamProfile() {
+  return { id: "dream-demo", name: "Dream", meta: "صاحب الغرف التجريبية", initial: "D" };
+}
+function roomOwnerProfile(room = activeRoom()) {
+  if (isRoomOwner(room)) return currentUserProfile();
+  if (room.ownerId === "dream-demo") return dreamProfile();
+  return { id: room.ownerId || "unknown", name: "صاحب الغرفة", meta: `صاحب غرفة ${room.name}`, initial: "ص" };
+}
+function isFollowing(userId) { return socialState.following.includes(userId); }
+function renderFollowButton(button, user) {
+  if (!button || !user) return;
+  const self = user.id === CURRENT_USER_ID;
+  const following = isFollowing(user.id);
+  button.disabled = self;
+  button.setAttribute("aria-pressed", String(following));
+  button.innerHTML = `<svg aria-hidden="true"><use href="#icon-follow"/></svg><span>${self ? "غرفتك" : following ? "إلغاء المتابعة" : "متابعة"}</span>`;
+}
+function renderPrivateButton(button, user) {
+  if (!button || !user) return;
+  const self = user.id === CURRENT_USER_ID;
+  button.disabled = self;
+  button.title = self ? "لا يمكنك مراسلة نفسك في الخاص" : `الخاص مع ${user.name}`;
+  button.innerHTML = `<svg aria-hidden="true"><use href="#icon-private"/></svg><span>الخاص</span>`;
+}
+function renderRoomSocial() {
+  const owner = roomOwnerProfile();
+  if (elements.roomOwnerName) elements.roomOwnerName.textContent = owner.name;
+  const avatar = elements.roomOwnerProfile?.querySelector(".room-owner-avatar");
+  if (avatar) avatar.textContent = owner.initial;
+  renderFollowButton(elements.roomFollow, owner);
+  renderPrivateButton(elements.roomPrivate, owner);
+  if (profileUser) {
+    renderFollowButton(elements.profileFollow, profileUser);
+    renderPrivateButton(elements.profilePrivate, profileUser);
+  }
+}
+function toggleFollow(user) {
+  if (!user || user.id === CURRENT_USER_ID) return;
+  socialState.following = toggleFollowId(socialState.following, user.id);
+  saveSocialState(); renderRoomSocial();
+  showToast(isFollowing(user.id) ? `تتابع ${user.name} الآن` : `ألغيت متابعة ${user.name}`);
+}
+function openProfile(user) {
+  profileUser = user;
+  elements.profileAvatar.textContent = user.initial;
+  elements.profileName.textContent = user.name;
+  elements.profileMeta.textContent = user.id === CURRENT_USER_ID ? "هذا بروفيلك — لا يمكنك متابعة نفسك أو مراسلتها"
+    : `${user.meta} · ${isFollowing(user.id) ? "تتابعه" : "لا تتابعه بعد"}`;
+  renderRoomSocial();
+  elements.profileOverlay.hidden = false;
+}
+function closeProfile() { elements.profileOverlay.hidden = true; }
+function privateThread(userId) {
+  if (!Array.isArray(socialState.privateChats[userId])) socialState.privateChats[userId] = [];
+  return socialState.privateChats[userId];
+}
+function renderPrivateMessages() {
+  elements.privateMessages.replaceChildren();
+  if (!privateUser) return;
+  const thread = privateThread(privateUser.id);
+  if (!thread.length) {
+    const empty = document.createElement("p"); empty.className = "private-empty";
+    empty.textContent = `ابدأ محادثة خاصة مع ${privateUser.name}. الرسائل محفوظة محلياً في هذا النموذج.`;
+    elements.privateMessages.append(empty); return;
+  }
+  thread.slice(-80).forEach((entry) => {
+    const line = document.createElement("div");
+    line.className = `private-line${entry.from === CURRENT_USER_ID ? " mine" : ""}`;
+    line.textContent = entry.text;
+    elements.privateMessages.append(line);
+  });
+  elements.privateMessages.scrollTop = elements.privateMessages.scrollHeight;
+}
+function openPrivate(user) {
+  if (!user || user.id === CURRENT_USER_ID) { showToast("لا يمكنك مراسلة نفسك في الخاص"); return; }
+  privateUser = user;
+  elements.privateTitle.textContent = `الخاص — ${user.name}`;
+  elements.privateMeta.textContent = "محادثة خاصة محلية نظيفة";
+  closeProfile();
+  renderPrivateMessages();
+  elements.privateOverlay.hidden = false;
+  window.setTimeout(() => elements.privateInput.focus(), 30);
+}
+function closePrivate() { elements.privateOverlay.hidden = true; }
+
+/* ---------- مشغل موسيقى الغرفة: ملفات الهاتف + IndexedDB ---------- */
+const MUSIC_DB_NAME = "dream-room-music";
+const MUSIC_STORE = "tracks";
+const MUSIC_EXTENSIONS = new Set(["mp3","wav","ogg","oga","m4a","aac","flac","opus","webm","amr","aiff","aif","wma"]);
+const MUSIC_MIME_BY_EXT = { mp3:"audio/mpeg", wav:"audio/wav", ogg:"audio/ogg", oga:"audio/ogg", m4a:"audio/mp4", aac:"audio/aac", flac:"audio/flac", opus:"audio/opus", webm:"audio/webm", amr:"audio/amr", aiff:"audio/aiff", aif:"audio/aiff", wma:"audio/x-ms-wma" };
+let musicTracks = [];
+let musicCurrentId = null;
+let musicObjectUrl = null;
+let musicDbPromise = null;
+let musicDucked = false;
+function musicExtension(name) { return String(name || "").split(".").pop().toLowerCase(); }
+function isAcceptedMusicFile(file) {
+  return Boolean(file) && (String(file.type || "").startsWith("audio/") || MUSIC_EXTENSIONS.has(musicExtension(file.name)));
+}
+function musicCanPlay(file) {
+  const type = file.type || MUSIC_MIME_BY_EXT[musicExtension(file.name)] || "";
+  return Boolean(type && elements.roomMusicAudio.canPlayType(type));
+}
+function openMusicDb() {
+  if (!("indexedDB" in window)) return Promise.reject(new Error("IndexedDB unavailable"));
+  if (!musicDbPromise) {
+    musicDbPromise = new Promise((resolve, reject) => {
+      const request = window.indexedDB.open(MUSIC_DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(MUSIC_STORE)) db.createObjectStore(MUSIC_STORE, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  return musicDbPromise;
+}
+async function musicDbRequest(mode, action) {
+  const db = await openMusicDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(MUSIC_STORE, mode);
+    const request = action(tx.objectStore(MUSIC_STORE));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function formatMusicTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.floor(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes)) return "";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+function currentMusicTrack() { return musicTracks.find((track) => track.id === musicCurrentId) || null; }
+function setMusicStatus(text) { if (elements.musicStatus) elements.musicStatus.textContent = text; }
+function renderMusicPlayer() {
+  const audioEl = elements.roomMusicAudio;
+  const track = currentMusicTrack();
+  elements.musicNowTitle.textContent = track ? track.name : "لا يوجد مقطع مختار";
+  elements.musicPlay.textContent = audioEl.paused ? "تشغيل" : "إيقاف";
+  elements.musicTime.textContent = `${formatMusicTime(audioEl.currentTime)} / ${formatMusicTime(audioEl.duration)}`;
+  if (document.activeElement !== elements.musicProgress) {
+    elements.musicProgress.value = Number.isFinite(audioEl.duration) && audioEl.duration > 0
+      ? String(Math.round(audioEl.currentTime / audioEl.duration * 1000)) : "0";
+  }
+  elements.musicPlaylist.replaceChildren();
+  if (!musicTracks.length) {
+    const empty = document.createElement("li"); empty.className = "music-track";
+    empty.textContent = "القائمة فارغة. اضغط «إضافة موسيقى من الهاتف».";
+    elements.musicPlaylist.append(empty); return;
+  }
+  musicTracks.forEach((item) => {
+    const row = document.createElement("li");
+    row.className = `music-track${item.id === musicCurrentId ? " active" : ""}`;
+    const main = document.createElement("button"); main.type = "button"; main.className = "music-track-main";
+    const title = document.createElement("strong"); title.textContent = item.name;
+    const meta = document.createElement("small");
+    meta.textContent = `${musicExtension(item.name).toUpperCase() || "AUDIO"} · ${formatFileSize(item.size)}${item.id === musicCurrentId && !audioEl.paused ? " · يعمل الآن" : ""}`;
+    main.append(title, meta);
+    main.addEventListener("click", () => playMusicTrack(item.id));
+    const del = document.createElement("button"); del.type = "button"; del.className = "music-delete"; del.textContent = "حذف";
+    del.setAttribute("aria-label", `حذف ${item.name}`);
+    del.addEventListener("click", () => deleteMusicTrack(item.id));
+    row.append(main, del);
+    elements.musicPlaylist.append(row);
+  });
+}
+async function loadMusicTracks() {
+  try {
+    const rows = await musicDbRequest("readonly", (store) => store.getAll());
+    musicTracks = (Array.isArray(rows) ? rows : []).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    setMusicStatus(musicTracks.length ? `${musicTracks.length} مقطع محفوظ في هذا الجهاز.` : "لا توجد مقاطع بعد.");
+  } catch (_) {
+    musicTracks = [];
+    setMusicStatus("الحفظ الدائم غير متاح في هذا المتصفح؛ المقاطع المضافة ستبقى لهذه الجلسة فقط.");
+  }
+  renderMusicPlayer();
+}
+async function addMusicFiles(fileList) {
+  const files = [...(fileList || [])];
+  if (!files.length) return;
+  let added = 0; const unsupported = []; const rejected = [];
+  for (const file of files) {
+    if (!isAcceptedMusicFile(file)) { rejected.push(file.name); continue; }
+    if (!musicCanPlay(file)) { unsupported.push(file.name); continue; }
+    const track = {
+      id: `track-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      name: file.name, type: file.type || MUSIC_MIME_BY_EXT[musicExtension(file.name)] || "",
+      size: file.size, createdAt: Date.now() + added, blob: file
+    };
+    try { await musicDbRequest("readwrite", (store) => store.put(track)); }
+    catch (_) { /* session-only fallback: keep blob in memory */ }
+    musicTracks.push(track); added += 1;
+  }
+  const notes = [];
+  if (added) notes.push(`أضيف ${added} مقطع. اضغط تشغيل عندما تريد، لن يبدأ وحده.`);
+  if (unsupported.length) notes.push(`المتصفح لا يدعم تشغيل: ${unsupported.join("، ")}. جرّب MP3 أو WAV أو OGG أو M4A.`);
+  if (rejected.length) notes.push(`ليست ملفات صوت: ${rejected.join("، ")}.`);
+  setMusicStatus(notes.join(" ") || "لم يُضف أي مقطع.");
+  renderMusicPlayer();
+}
+function revokeMusicObjectUrl() {
+  if (musicObjectUrl) URL.revokeObjectURL(musicObjectUrl);
+  musicObjectUrl = null;
+}
+async function playMusicTrack(id) {
+  const track = musicTracks.find((item) => item.id === id);
+  if (!track) return;
+  const audioEl = elements.roomMusicAudio;
+  if (musicCurrentId !== id || !audioEl.src) {
+    audioEl.pause(); revokeMusicObjectUrl();
+    musicCurrentId = id;
+    musicObjectUrl = URL.createObjectURL(track.blob);
+    audioEl.src = musicObjectUrl;
+    audioEl.load();
+  }
+  try {
+    await audioEl.play();
+    setMusicStatus(`يعمل الآن: ${track.name}`);
+  } catch (_) {
+    setMusicStatus(`تعذر تشغيل ${track.name}. قد تكون الصيغة غير مدعومة في هذا المتصفح.`);
+  }
+  renderMusicPlayer();
+}
+async function toggleRoomMusic() {
+  const audioEl = elements.roomMusicAudio;
+  if (!musicTracks.length) { setMusicStatus("أضف موسيقى من هاتفك أولاً."); return; }
+  if (!musicCurrentId) { await playMusicTrack(musicTracks[0].id); return; }
+  if (audioEl.paused) {
+    try { await audioEl.play(); } catch (_) { setMusicStatus("تعذر تشغيل المقطع الحالي في هذا المتصفح."); }
+  } else audioEl.pause();
+  renderMusicPlayer();
+}
+function stepMusicTrack(direction) {
+  if (!musicTracks.length) return;
+  const index = Math.max(0, musicTracks.findIndex((track) => track.id === musicCurrentId));
+  const next = musicTracks[(index + direction + musicTracks.length) % musicTracks.length];
+  playMusicTrack(next.id);
+}
+async function deleteMusicTrack(id) {
+  const track = musicTracks.find((item) => item.id === id);
+  if (!track) return;
+  if (musicCurrentId === id) {
+    elements.roomMusicAudio.pause();
+    elements.roomMusicAudio.removeAttribute("src");
+    elements.roomMusicAudio.load();
+    revokeMusicObjectUrl();
+    musicCurrentId = null;
+  }
+  musicTracks = musicTracks.filter((item) => item.id !== id);
+  try { await musicDbRequest("readwrite", (store) => store.delete(id)); } catch (_) {}
+  setMusicStatus(`حُذف ${track.name} من قائمة الغرفة.`);
+  renderMusicPlayer();
+}
+function pauseRoomMusicForGame() {
+  if (!elements.roomMusicAudio.paused) {
+    elements.roomMusicAudio.pause();
+    setMusicStatus("أُوقفت موسيقى الغرفة عند دخول اللعبة حتى لا تتعارض مع موسيقى اللعبة.");
+    renderMusicPlayer();
+  }
+}
+function setRoomMusicDucked(ducked) {
+  musicDucked = Boolean(ducked);
+  const base = Number(elements.musicPlayerVolume.value || 80) / 100;
+  elements.roomMusicAudio.volume = musicDucked ? base * 0.25 : base;
+}
+function openMusicPlayer() {
+  elements.musicOverlay.hidden = false;
+  renderMusicPlayer();
+}
+function closeMusicPlayer() { elements.musicOverlay.hidden = true; }
+
+
 function fillRoomSettings() {
   const room = activeRoom();
   elements.settingsRoomName.value = room.name;
@@ -1446,6 +1810,8 @@ function applyScreen() {
   if (screen !== "game") audio.leaveGame();
 }
 function goToScreen(next, game = null) {
+  if (next === "game") pauseRoomMusicForGame();
+  closeSeatMenu();
   screen = next;
   openGame = next === "game" ? game : null;
   roomView = (next === "games" || next === "game") ? "games" : "room";
@@ -1460,6 +1826,7 @@ function exitRoom() {
   if (microphone.stream) stopMicrophone(false);
   enteredRoomId = null; micToolsRevealed = false; openGame = null; roomView = "room"; screen = "home";
   elements.roomSettingsForm.hidden = true;
+  closeSeatMenu(); closeProfile(); closePrivate(); closeMusicPlayer();
   audio.leaveGame();
   renderActiveRoom();
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -1478,7 +1845,7 @@ function renderActiveRoom() {
   const entered = enteredRoomId === room.id;
   document.body.classList.toggle("mic-tools-open", entered && Boolean(microphone.stream));
   applyScreen();
-  renderRooms(); renderSeats(); renderChat(); fillRoomSettings(); saveRooms();
+  renderRooms(); renderSeats(); renderChat(); renderRoomSocial(); fillRoomSettings(); saveRooms();
   const roomSection=document.querySelector("#room");
   if(roomSection && !prefersReducedMotion){ roomSection.classList.remove("room-enter"); void roomSection.offsetWidth; roomSection.classList.add("room-enter"); }
 }
@@ -1554,7 +1921,7 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
   const room = {
     id:`room-${Date.now()}`, name, topic:elements.newRoomTopic.value.trim() || "غرفة صوتية جديدة",
     privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(),
-    owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[], lockedSeats:[],
+    owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[], lockedSeats:[], currentSeat:3,
     createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), lastActivityAt:new Date().toISOString(), mine:true,
     listeners:1, seed:roomState.rooms.length,
     colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
@@ -1637,9 +2004,70 @@ elements.enableMic?.addEventListener("click", async () => {
   if (!microphone.stream) { await startMicrophone(); return; }
   microphone.muted = !microphone.muted;
   microphone.stream.getAudioTracks().forEach((track) => { track.enabled = !microphone.muted; });
-  audio.setDucked(!microphone.muted);
+  audio.setDucked(!microphone.muted); setRoomMusicDucked(!microphone.muted);
   setMicButtons(true);
   elements.micStatus.textContent = microphone.muted ? "الميك مكتوم مؤقتاً." : "الميك يعمل للاختبار المحلي فقط، وصوتك لا يُرسل لأي شخص.";
+});
+
+elements.seatMenuCancel?.addEventListener("click", closeSeatMenu);
+elements.seatMove?.addEventListener("click", () => {
+  const room = activeRoom();
+  if (selectedSeatNumber === null) return;
+  if (!moveToSeat(room, selectedSeatNumber)) { showToast("هذا المقعد مقفل، لا يمكنك الانتقال إليه"); return; }
+  touchRoom(room); saveRooms(); closeSeatMenu(); renderSeats();
+  showToast(`انتقلت إلى مقعد المايك ${room.currentSeat}`);
+});
+elements.seatLock?.addEventListener("click", () => {
+  const room = activeRoom();
+  if (selectedSeatNumber === null) return;
+  if (!isRoomOwner(room) && !isRoomSupervisor(room)) { showToast("الإغلاق والفتح لصاحب الغرفة أو المشرف"); return; }
+  const current = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
+  if (current.has(selectedSeatNumber)) current.delete(selectedSeatNumber); else current.add(selectedSeatNumber);
+  room.lockedSeats = [...current].filter((n) => n !== room.currentSeat).sort((a, b) => a - b);
+  touchRoom(room); saveRooms(); renderSeats();
+  showToast(current.has(selectedSeatNumber) ? `تم إغلاق المقعد ${selectedSeatNumber}` : `تم فتح المقعد ${selectedSeatNumber}`);
+});
+elements.roomOwnerProfile?.addEventListener("click", () => openProfile(roomOwnerProfile()));
+elements.roomFollow?.addEventListener("click", () => toggleFollow(roomOwnerProfile()));
+elements.roomPrivate?.addEventListener("click", () => openPrivate(roomOwnerProfile()));
+elements.roomMusic?.addEventListener("click", openMusicPlayer);
+elements.profileClose?.addEventListener("click", closeProfile);
+elements.profileFollow?.addEventListener("click", () => toggleFollow(profileUser));
+elements.profilePrivate?.addEventListener("click", () => openPrivate(profileUser));
+elements.profileOverlay?.addEventListener("click", (event) => { if (event.target === elements.profileOverlay) closeProfile(); });
+elements.privateClose?.addEventListener("click", closePrivate);
+elements.privateOverlay?.addEventListener("click", (event) => { if (event.target === elements.privateOverlay) closePrivate(); });
+elements.privateForm?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = elements.privateInput.value.trim();
+  if (!text || !privateUser) return;
+  privateThread(privateUser.id).push({ from: CURRENT_USER_ID, text, at: new Date().toISOString() });
+  socialState.privateChats[privateUser.id] = privateThread(privateUser.id).slice(-120);
+  saveSocialState(); elements.privateInput.value = ""; renderPrivateMessages();
+});
+elements.musicClose?.addEventListener("click", closeMusicPlayer);
+elements.musicOverlay?.addEventListener("click", (event) => { if (event.target === elements.musicOverlay) closeMusicPlayer(); });
+elements.musicFileInput?.addEventListener("change", async () => {
+  await addMusicFiles(elements.musicFileInput.files);
+  elements.musicFileInput.value = "";
+});
+elements.musicPlay?.addEventListener("click", toggleRoomMusic);
+elements.musicPrev?.addEventListener("click", () => stepMusicTrack(-1));
+elements.musicNext?.addEventListener("click", () => stepMusicTrack(1));
+elements.musicProgress?.addEventListener("input", () => {
+  const audioEl = elements.roomMusicAudio;
+  if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+    audioEl.currentTime = Number(elements.musicProgress.value) / 1000 * audioEl.duration;
+  }
+});
+elements.musicPlayerVolume?.addEventListener("input", () => setRoomMusicDucked(musicDucked));
+["play","pause","timeupdate","loadedmetadata","durationchange"].forEach((name) => {
+  elements.roomMusicAudio?.addEventListener(name, renderMusicPlayer);
+});
+elements.roomMusicAudio?.addEventListener("ended", () => stepMusicTrack(1));
+elements.roomMusicAudio?.addEventListener("error", () => {
+  if (musicCurrentId) setMusicStatus("تعذر تشغيل هذا المقطع. قد تكون صيغته غير مدعومة في هذا المتصفح.");
+  renderMusicPlayer();
 });
 elements.chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1731,7 +2159,7 @@ async function startMicrophone() {
     microphone.analyser.fftSize = 1024;
     microphone.analyser.smoothingTimeConstant = 0.72;
     microphone.source.connect(microphone.analyser); // لا نصل الميك بالسماعة حتى لا يحدث صدى.
-    microphone.muted = false; audio.setDucked(true);
+    microphone.muted = false; audio.setDucked(true); setRoomMusicDucked(true);
     setMicButtons(true);
     elements.micStatus.textContent = "الميك يعمل للاختبار المحلي فقط، وصوتك لا يُرسل لأي شخص.";
     addChat("Dream", "بدأت اختبار الميكروفون محلياً", true);
@@ -1759,9 +2187,11 @@ function stopMicrophone(announce = true) {
   microphone.stream = null;
   microphone.source = null;
   microphone.analyser = null;
-  microphone.muted = false; audio.setDucked(false);
+  microphone.muted = false; audio.setDucked(false); setRoomMusicDucked(false);
   elements.micLevel.style.width = "0%";
   setMicButtons(false);
+setRoomMusicDucked(false);
+loadMusicTracks();
 renderAudioControls();
   elements.micStatus.textContent = "الميك مغلق. لن يعمل إلا إذا ضغطت الزر.";
   if (announce) addChat("Dream", "أوقفت اختبار الميكروفون.", true);
@@ -1773,7 +2203,7 @@ elements.micMute.addEventListener("click", () => {
   if (!microphone.stream) return;
   microphone.muted = !microphone.muted;
   microphone.stream.getAudioTracks().forEach((track) => { track.enabled = !microphone.muted; });
-  audio.setDucked(!microphone.muted);
+  audio.setDucked(!microphone.muted); setRoomMusicDucked(!microphone.muted);
   setMicButtons(true);
   elements.micStatus.textContent = microphone.muted ? "الميك مكتوم مؤقتاً." : "الميك يعمل للاختبار المحلي فقط.";
   if (!microphone.muted) audio.play("click");
@@ -2030,7 +2460,7 @@ function animateOlympusCells(indexes, frames, duration, staggerMs = 0, endTransf
   const jobs = indexes.map((index, order) => new Promise((resolve) => {
     const el = host.children[index];
     for (const task of [...olympusMotion.tasks]) if (task.el === el) { olympusMotion.tasks.delete(task); task.resolve(); }
-    olympusMotion.tasks.add({ el, frames, duration, delay: Math.min(order*staggerMs, 150), start: now, resolve, endTransform, endOpacity });
+    olympusMotion.tasks.add({ el, frames, duration, delay: Math.min(order*staggerMs, olympusPerf.level >= 2 ? 70 : 120), start: now, resolve, endTransform, endOpacity });
   }));
   olympusKick();
   return Promise.all(jobs);
@@ -2093,7 +2523,7 @@ async function playOlympus() {
     let grid = randomOlympusGrid();
     const scatterCount = grid.filter((cell) => cell.type === "scatter").length;
     const dropped = renderOlympus(grid);
-    await animateOlympusCells(dropped, [[0,-54,.94,0,0],[.72,5,1.02,1,0],[1,0,1,1,0]], olympusDur(540,400), 7);
+    await animateOlympusCells(dropped, [[0,-54,.94,0,0],[.72,5,1.02,1,0],[1,0,1,1,0]], olympusDur(460,300), 4);
 
     let baseWin = 0, cascadeCount = 0, orbMultiplier = 0;
     for (let step = 0; step < 12; step += 1) {
@@ -2109,14 +2539,14 @@ async function playOlympus() {
       setTextIfChanged(elements.olympusMessage, `تتابع ${cascadeCount}: ${result.winningSymbols.join(" + ")} = ${formatCoins(stepWin)} عملة`);
       audio.setIntensity(Math.min(0.98,0.72+cascadeCount*0.08),2400);
       audio.play(cascadeCount > 1 ? "bigWin" : "win","olympus");
-      burstParticles(panel, 18 + cascadeCount*2);
-      await animateOlympusCells(winIndexes, [[0,0,1,1,0],[.45,0,1.13,1,-1.5],[1,0,1.06,1,0]], olympusDur(460,340), 5, "scale(1.06)", "1");
+      burstParticles(panel, olympusPerf.level >= 2 ? 6 : 12);
+      await animateOlympusCells(winIndexes, [[0,0,1,1,0],[.45,0,1.13,1,-1.5],[1,0,1.06,1,0]], olympusDur(380,240), 3, "scale(1.06)", "1");
       audio.play("explosion","olympus"); panelFlash(panel,"thunder");
-      await animateOlympusCells(winIndexes, [[0,0,1.06,1,0],[.4,0,1.18,1,2],[1,0,.4,0,8]], olympusDur(270,200), 3, "scale(.4)", "0");
+      await animateOlympusCells(winIndexes, [[0,0,1.06,1,0],[.4,0,1.18,1,2],[1,0,.4,0,8]], olympusDur(220,150), 2, "scale(.4)", "0");
       grid = cascadeOlympus(grid, result.winningIndexes);
       const changed = renderOlympus(grid);
       audio.play("lightTick","olympus");
-      await animateOlympusCells(changed, [[0,-44,.95,0,0],[.72,4,1.02,1,0],[1,0,1,1,0]], olympusDur(460,340), 6);
+      await animateOlympusCells(changed, [[0,-44,.95,0,0],[.72,4,1.02,1,0],[1,0,1,1,0]], olympusDur(380,260), 4);
     }
 
     let finalWin = baseWin;
@@ -2130,7 +2560,7 @@ async function playOlympus() {
         setTextIfChanged(elements.olympusMessage, `مضاعف أوليمبوس ×${orbMultiplier} رفع الفوز!`);
       }
       audio.play("thunder","olympus"); panelFlash(panel,"thunder");
-      await olympusWait(560);
+      await olympusWait(olympusPerf.level >= 2 ? 260 : 420);
     } else if (usingFreeSpin && baseWin > 0 && state.olympusTotalMultiplier > 1) {
       finalWin = baseWin * state.olympusTotalMultiplier;
     }
@@ -2148,10 +2578,9 @@ async function playOlympus() {
       state.balance += Math.round(finalWin);
       if (scatterCount < 4) setTextIfChanged(elements.olympusMessage, `فزت بـ ${formatCoins(finalWin)} عملة${cascadeCount ? ` بعد ${cascadeCount} تتابع` : ""}.`);
       celebratePanel(panel,"olympus",finalWin,finalWin>=bet*25||scatterCount>=4,scatterCount>=4?"لفات مجانية":"فوز أوليمبوس");
-      await olympusWait(850); // wallet/history/chat/save only after the win motion
+      await olympusWait(olympusPerf.level >= 2 ? 420 : 650); // wallet/history/save only after the win motion
       if (!usingFreeSpin) addHistory("رهان بوابة أوليمبوس", -bet);
       addHistory(usingFreeSpin ? "فوز لفة مجانية في أوليمبوس" : "فوز بوابة أوليمبوس", finalWin);
-      addChat("Dream", `فزت بـ ${formatCoins(finalWin)} عملة في أوليمبوس`, true);
     } else {
       if (scatterCount < 4) setTextIfChanged(elements.olympusMessage, "لا فوز هذه المرة. جرّب تدويرة أخرى.");
       audio.play("lose","olympus"); audio.setIntensity(0.3,1200);
@@ -2280,7 +2709,6 @@ async function playFruitParty() {
     credit(prize, `فوز حفلة الفواكه ${winner.name}`);
     elements.fruitMessage.textContent = `${winner.name} فازت! ربحت ${formatCoins(prize)} عملة ×${winner.multiplier}.`;
     celebratePanel(document.querySelector("#panel-fruitParty"),"fruitParty",prize,prize>=totalBet*5,"حفلة الفواكه");
-    addChat("Dream", `حفلة الفواكه وقفت على ${winner.name}`, true);
   } else {
     elements.fruitMessage.textContent = `${winner.name} هي النتيجة. ما كانتش ضمن اختياراتك.`;
     audio.play("lose","fruitParty"); audio.setIntensity(0.34,1400);
@@ -2504,7 +2932,6 @@ async function playClassic777() {
     document.querySelector("#panel-classic777")?.classList.add("jackpot-glow");
     celebratePanel(document.querySelector("#panel-classic777"),"classic777",prize,true,"الجاكبوت");
     audio.play("jackpot","classic777");
-    addChat("Dream", `انفتح جاكبوت 777 بقيمة ${formatCoins(jackpotPrize)} عملة!`, true);
   } else if (prize > 0) {
     credit(prize, "فوز الأصلية 777");
     elements.classicMessage.textContent = `خط فائز! ربحت ${formatCoins(prize)} عملة.`;
@@ -2546,7 +2973,7 @@ document.addEventListener("visibilitychange", async () => {
 });
 window.addEventListener("pagehide", () => { saveStateNow();
   stopMicrophone(false);
-  audio.stopLongVoices(); audio.stopScheduler();
+  audio.stopLongVoices(); audio.stopScheduler(); elements.roomMusicAudio?.pause();
   if (audio.context && audio.context.state === "running") {
     audio.context.suspend().catch(() => {});
   }
@@ -2569,3 +2996,5 @@ updateFruitMessage();
 renderClassic(Array.from({ length: 9 }, randomClassicSymbol));
 elements.olympusSpin.textContent = state.olympusFreeSpins > 0 ? `لفة مجانية (${state.olympusFreeSpins})` : "تدوير";
 setMicButtons(false);
+setRoomMusicDucked(false);
+loadMusicTracks();
