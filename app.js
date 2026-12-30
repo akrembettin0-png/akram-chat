@@ -241,8 +241,133 @@ const elements = {
   fruitGrid: $("#fruitPartyGrid"), fruitStart: $("#fruitPartyStartButton"), fruitTimer: $("#fruitPartyTimer"), fruitMessage: $("#fruitPartyMessage"),
   luckyWheel: $("#luckyWheel"), luckyChoices: $("#luckyChoices"), luckyChoiceLabel: $("#luckyChoiceLabel"),
   luckySpin: $("#luckySpinButton"), luckyMessage: $("#luckyMessage"),
-  classicReels: $("#classicReels"), classicSpin: $("#classicSpinButton"), classicMessage: $("#classicMessage"), jackpot: $("#jackpotValue")
+  classicReels: $("#classicReels"), classicSpin: $("#classicSpinButton"), classicMessage: $("#classicMessage"), jackpot: $("#jackpotValue"),
+  roomsGrid: $("#roomsGrid"), createRoomToggle: $("#createRoomToggle"), createRoomForm: $("#createRoomForm"),
+  createRoomCancel: $("#createRoomCancel"), newRoomName: $("#newRoomName"), newRoomTopic: $("#newRoomTopic"),
+  newRoomPrivacy: $("#newRoomPrivacy"), newRoomPasswordWrap: $("#newRoomPasswordWrap"), newRoomPassword: $("#newRoomPassword"),
+  joinRoomForm: $("#joinRoomForm"), joinRoomCode: $("#joinRoomCode"),
+  roomTitle: $("#roomTitle"), roomTopic: $("#roomTopic"), roomPrivacyBadge: $("#roomPrivacyBadge"),
+  roomInviteBadge: $("#roomInviteBadge"), listenersCount: $("#listenersCount"), chatRoomName: $("#chatRoomName"),
+  activeRoomGameLabel: $("#activeRoomGameLabel"), roomSettingsToggle: $("#roomSettingsToggle"),
+  roomSettingsForm: $("#roomSettingsForm"), roomSettingsHint: $("#roomSettingsHint"),
+  settingsRoomName: $("#settingsRoomName"), settingsRoomTopic: $("#settingsRoomTopic"),
+  settingsRoomPrivacy: $("#settingsRoomPrivacy"), settingsRoomPassword: $("#settingsRoomPassword"),
+  copyInviteButton: $("#copyInviteButton"), regenerateInviteButton: $("#regenerateInviteButton"),
+  deleteRoomButton: $("#deleteRoomButton")
 };
+
+
+/* ---------- رموز SVG أصلية مفصلة ---------- */
+let svgUid = 0;
+function svgDefs(id, stops) {
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>
+  <radialGradient id="${id}g" cx=".34" cy=".24" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset=".42" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs>`;
+}
+function fruitSvg(kind) {
+  const id = `fruit${++svgUid}`;
+  const palettes = {
+    orange:["#fff0b3","#ff9f2e","#d95f06","#7c2d12"], lemon:["#fffbd1","#ffe45c","#eab308","#854d0e"],
+    apple:["#ffd7dc","#f43f5e","#be123c","#4c0519"], strawberry:["#ffd7e6","#fb4d7d","#be123c","#4c0519"],
+    mango:["#fff0b3","#ffb02e","#f97316","#9a3412"], watermelon:["#bbf7d0","#22c55e","#15803d","#052e16"],
+    cherry:["#ffd7dc","#e11d48","#9f1239","#4c0519"], plum:["#e9d5ff","#8b5cf6","#5b21b6","#2e1065"],
+    grape:["#e9d5ff","#8b5cf6","#6d28d9","#2e1065"]
+  };
+  const c = palettes[kind] || palettes.apple;
+  const leaf = `<path d="M52 22c10-13 28-15 38-7-6 12-24 18-38 7Z" fill="url(#${id}leaf)"/><path d="M52 24c2-8 7-14 14-18" fill="none" stroke="#6b4423" stroke-width="5" stroke-linecap="round"/>`;
+  const leafDef = `<linearGradient id="${id}leaf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bbf7d0"/><stop offset=".55" stop-color="#22c55e"/><stop offset="1" stop-color="#14532d"/></linearGradient>`;
+  let body = "";
+  if (kind === "grape") {
+    const grapes = [[38,42],[58,38],[76,46],[30,62],[50,60],[70,64],[40,82],[60,84],[50,100]];
+    body = grapes.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="17" fill="url(#${id})" stroke="rgba(255,255,255,.22)"/><ellipse cx="${x-6}" cy="${y-7}" rx="5" ry="3" fill="#fff" opacity=".5" transform="rotate(-28 ${x-6} ${y-7})"/>`).join("");
+  } else if (kind === "cherry") {
+    body = `<path d="M58 18c-8 20-18 34-34 48M58 18c8 18 18 30 30 42" fill="none" stroke="#4d7c0f" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="34" cy="82" r="27" fill="url(#${id})"/><circle cx="76" cy="76" r="30" fill="url(#${id})"/>
+      <ellipse cx="24" cy="70" rx="8" ry="5" fill="#fff" opacity=".62" transform="rotate(-28 24 70)"/><ellipse cx="64" cy="62" rx="9" ry="5" fill="#fff" opacity=".62" transform="rotate(-28 64 62)"/>`;
+  } else if (kind === "watermelon") {
+    body = `<path d="M14 42a46 46 0 0 0 92 0Z" fill="#14532d"/><path d="M21 42a39 39 0 0 0 78 0Z" fill="#dcfce7"/><path d="M28 42a32 32 0 0 0 64 0Z" fill="url(#${id})"/>
+      ${[42,58,74].map(x=>`<ellipse cx="${x}" cy="${58+Math.abs(58-x)/5}" rx="3" ry="5" fill="#1f2937"/>`).join("")}
+      <ellipse cx="42" cy="52" rx="13" ry="5" fill="#fff" opacity=".35" transform="rotate(-18 42 52)"/>`;
+  } else if (kind === "strawberry") {
+    body = `<path d="M60 112C34 88 24 66 30 48c5-15 24-20 30-10 6-10 25-5 30 10 6 18-4 40-30 64Z" fill="url(#${id})"/>
+      <path d="M34 42c10-12 20-8 26 2 6-10 16-14 26-2-8 8-16 8-26 2-10 6-18 6-26-2Z" fill="url(#${id}leaf)"/>
+      ${[[44,62],[60,58],[76,62],[50,80],[70,80],[60,96]].map(([x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.4" ry="4" fill="#ffe4e6" opacity=".82"/>`).join("")}
+      <ellipse cx="44" cy="54" rx="9" ry="5" fill="#fff" opacity=".5" transform="rotate(-28 44 54)"/>`;
+  } else if (kind === "lemon") {
+    body = `<path d="M18 72c8-30 38-48 66-42 18 4 24 20 16 36-10 22-42 34-66 24C20 84 15 82 18 72Z" fill="url(#${id})" transform="rotate(-18 60 60)"/>
+      <ellipse cx="42" cy="48" rx="15" ry="6" fill="#fff" opacity=".55" transform="rotate(-28 42 48)"/>`;
+  } else {
+    const rx = kind === "mango" ? 38 : 40, ry = kind === "mango" ? 46 : 42;
+    body = `<ellipse cx="60" cy="70" rx="${rx}" ry="${ry}" fill="url(#${id})"/>
+      <path d="M28 88c18 18 46 20 64 2-14 24-50 26-64-2Z" fill="#000" opacity=".14"/>
+      <ellipse cx="42" cy="48" rx="14" ry="7" fill="#fff" opacity=".52" transform="rotate(-28 42 48)"/>`;
+  }
+  return `<svg class="symbol-svg" viewBox="0 0 120 120" aria-hidden="true">${svgDefs(id,[[0,c[0]],[.38,c[1]],[.72,c[2]],[1,c[3]]])}<defs>${leafDef}</defs>${kind==="watermelon"?"":leaf}${body}<ellipse cx="60" cy="108" rx="34" ry="6" fill="#000" opacity=".18"/></svg>`;
+}
+function olympusSvg(kind) {
+  const id = `oly${++svgUid}`;
+  const gold = [[0,"#fff7c2"],[.3,"#f6c453"],[.58,"#b97a16"],[.8,"#ffe28a"],[1,"#8a5410"]];
+  const violet = [[0,"#e9e2ff"],[.38,"#9d7bff"],[.72,"#5b21b6"],[1,"#1e1245"]];
+  const cyan = [[0,"#e0fbff"],[.38,"#67e8f9"],[.72,"#1593b5"],[1,"#083344"]];
+  let defs = svgDefs(id, kind === "gem" || kind === "scatter" ? cyan : kind === "moon" || kind === "vase" ? violet : gold);
+  let body = "";
+  if (kind === "crown") body = `<path d="M18 88 12 38l28 24L60 18l20 44 28-24-6 50Z" fill="url(#${id})" stroke="#7c4a08" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="17" y="86" width="86" height="15" rx="6" fill="url(#${id})" stroke="#7c4a08" stroke-width="3"/>
+    <circle cx="60" cy="72" r="10" fill="#e11d48" stroke="#fff" stroke-width="2"/><circle cx="34" cy="80" r="7" fill="#37c8e8"/><circle cx="86" cy="80" r="7" fill="#8b5cf6"/>
+    <path d="M24 46l18 18M60 30v34M96 46 78 64" stroke="#fff7c2" stroke-width="4" stroke-linecap="round" opacity=".72"/>`;
+  else if (kind === "bolt") body = `<path d="M70 6 28 68h27L42 114 94 42H64Z" fill="url(#${id})" stroke="#8a5410" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M66 18 42 58h18L50 92 78 50H58Z" fill="#fff7c2" opacity=".72"/>`;
+  else if (kind === "gem") body = `<path d="M34 18h52l22 30-48 58L12 48Z" fill="url(#${id})" stroke="#cffafe" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M12 48h96M34 18l26 88 26-88M34 18l-8 30M86 18l8 30" fill="none" stroke="#ecfeff" stroke-width="3" opacity=".72"/>
+    <path d="M34 18h52l-26 30Z" fill="#fff" opacity=".34"/><ellipse cx="42" cy="38" rx="13" ry="5" fill="#fff" opacity=".62" transform="rotate(-24 42 38)"/>`;
+  else if (kind === "vase") body = `<path d="M42 14h36l-5 18c18 10 24 28 18 48-6 22-20 32-31 32S35 102 29 80c-6-20 0-38 18-48Z" fill="url(#${id})" stroke="#d8ccff" stroke-width="3"/>
+    <path d="M38 52c14 10 30 10 44 0M34 78c16 12 36 12 52 0" fill="none" stroke="#f6c453" stroke-width="5" stroke-linecap="round"/>
+    <path d="M60 58l8 14-8 14-8-14Z" fill="#f6c453"/><ellipse cx="45" cy="48" rx="8" ry="18" fill="#fff" opacity=".28" transform="rotate(14 45 48)"/>`;
+  else if (kind === "trident") body = `<path d="M60 18v88M28 18v34c0 18 14 28 32 28s32-10 32-28V18M28 18l-8-12M28 18l10-10M60 18l-9-13M60 18l9-13M92 18l-10-10M92 18l8-12" fill="none" stroke="url(#${id})" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M60 24v76" stroke="#fff7c2" stroke-width="3" stroke-linecap="round" opacity=".72"/><circle cx="60" cy="84" r="10" fill="url(#${id})" stroke="#7c4a08" stroke-width="3"/>`;
+  else if (kind === "moon") body = `<path d="M82 12a48 48 0 1 0 26 76A38 38 0 0 1 82 12Z" fill="url(#${id})" stroke="#e9e2ff" stroke-width="3"/>
+    <path d="M88 28l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z" fill="#f6c453"/><circle cx="42" cy="48" r="7" fill="#fff" opacity=".2"/><circle cx="54" cy="78" r="10" fill="#000" opacity=".12"/>`;
+  else if (kind === "scatter") body = `<circle cx="60" cy="60" r="42" fill="url(#${id})" opacity=".34"/><path d="M60 10l11 34 36 1-29 22 10 35-28-21-28 21 10-35-29-22 36-1Z" fill="url(#${id})" stroke="#ecfeff" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="60" cy="60" r="15" fill="#fff" opacity=".88"/><path d="M22 96c22-8 54-8 76 0" stroke="#f6c453" stroke-width="5" stroke-linecap="round"/>`;
+  else body = `<path d="M60 8l13 38 40 2-32 25 11 39-32-23-32 23 11-39-32-25 40-2Z" fill="url(#${id})" stroke="#8a5410" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M60 22l8 27 28 2-22 17 8 27-22-16-22 16 8-27-22-17 28-2Z" fill="#fff7c2" opacity=".42"/>`;
+  return `<svg class="symbol-svg" viewBox="0 0 120 120" aria-hidden="true">${defs}${body}</svg>`;
+}
+function classicSvg(kind) {
+  if (kind === "seven") return `<span class="seven-symbol" aria-hidden="true">7</span>`;
+  if (["cherry","lemon","grape","orange"].includes(kind)) return fruitSvg(kind);
+  const id = `classic${++svgUid}`;
+  if (kind === "diamond") return olympusSvg("gem");
+  return `<svg class="symbol-svg" viewBox="0 0 120 120" aria-hidden="true">${svgDefs(id,[[0,"#fff7c2"],[.32,"#f6c453"],[.62,"#b97a16"],[1,"#7c4a08"]])}
+    <path d="M60 14a10 10 0 0 1 10 10c18 6 28 22 28 44l8 18H14l8-18c0-22 10-38 28-44a10 10 0 0 1 10-10Z" fill="url(#${id})" stroke="#7c4a08" stroke-width="3"/>
+    <path d="M28 70c20 10 44 10 64 0" fill="none" stroke="#fff7c2" stroke-width="5" stroke-linecap="round" opacity=".72"/>
+    <circle cx="60" cy="98" r="11" fill="url(#${id})" stroke="#7c4a08" stroke-width="3"/><ellipse cx="42" cy="42" rx="10" ry="20" fill="#fff" opacity=".34" transform="rotate(18 42 42)"/></svg>`;
+}
+function avatarSvg(seed = 0, empty = false) {
+  const id = `avatar${++svgUid}`;
+  const hues = [["#f6c453","#7c5cff"],["#67e8f9","#2563eb"],["#f0abfc","#7c2bb3"],["#6ee7c8","#0f766e"],["#ffb3bf","#9f1239"],["#c4b5fd","#312e81"]];
+  const c = hues[Math.abs(seed) % hues.length];
+  if (empty) return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="46" r="22" fill="none" stroke="#8b93a8" stroke-width="5"/><path d="M24 104c6-24 20-36 36-36s30 12 36 36" fill="none" stroke="#8b93a8" stroke-width="5" stroke-linecap="round"/><path d="M60 38v24M48 50h24" stroke="#f6c453" stroke-width="6" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient></defs>
+    <circle cx="60" cy="42" r="25" fill="url(#${id})"/><path d="M18 112c5-30 22-45 42-45s37 15 42 45Z" fill="url(#${id})"/>
+    <path d="M35 38c8-22 42-24 50 0-14-9-36-9-50 0Z" fill="#0b1020" opacity=".42"/>
+    <ellipse cx="48" cy="34" rx="10" ry="6" fill="#fff" opacity=".42" transform="rotate(-24 48 34)"/>
+    <path d="M42 86q18 12 36 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"/></svg>`;
+}
+function burstParticles(panel) {
+  if (!panel) return;
+  const wrap = document.createElement("div"); wrap.className = "win-particles";
+  const colors = ["#ffe28a","#f6c453","#b79cff","#67e8f9","#ff8ac2","#6ee7c8"];
+  for (let i = 0; i < 34; i += 1) {
+    const p = document.createElement("i");
+    p.style.setProperty("--x", `${(Math.random() - .5) * 560}px`);
+    p.style.setProperty("--y", `${-80 - Math.random() * 300}px`);
+    p.style.setProperty("--r", `${(Math.random() - .5) * 720}deg`);
+    p.style.setProperty("--p", colors[i % colors.length]);
+    p.style.animationDelay = `${Math.random() * .12}s`;
+    wrap.append(p);
+  }
+  panel.append(wrap); window.setTimeout(() => wrap.remove(), 1300);
+}
 
 const audio = new DreamAudioEngine(elements.audioStatus);
 let toastTimer = null;
@@ -354,93 +479,282 @@ function credit(amount, label) {
   return prize;
 }
 
-/* ---------- الغرفة والدردشة والهدية ---------- */
-const seats = [
-  ["أكرم", "صاحب الغرفة", "أ", "#7c3aed", "#ec4899", true],
-  ["ليان", "مشرفة", "ل", "#db2777", "#f59e0b", false],
-  ["يوسف", "متحدث", "ي", "#0891b2", "#2563eb", true],
-  ["سارة", "متحدثة", "س", "#059669", "#84cc16", false],
-  ["أمين", "متحدث", "أ", "#ea580c", "#dc2626", false],
-  ["نور", "متحدثة", "ن", "#9333ea", "#db2777", true],
-  ["كريم", "متحدث", "ك", "#0f766e", "#22d3ee", false],
-  ["مقعد فارغ", "اطلب الميك", "+", "#334155", "#64748b", false]
-];
+/* ---------- الغرف العامة والخاصة والدردشة والهدية ---------- */
+const ROOMS_KEY = "dream-rooms-v2";
+const unlockedRooms = new Set();
+let roomFilter = "all";
 
+function makeInviteCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "DRM-";
+  for (let i = 0; i < 6; i += 1) code += alphabet[randomInt(alphabet.length)];
+  return code;
+}
+function roomChat(name, text, system = false) { return { name, text, system, at: new Date().toISOString() }; }
+function defaultRooms() {
+  return [
+    { id:"stars", name:"ليلة النجوم العربية", topic:"نقاش هادئ وألعاب جماعية", privacy:"public", password:"", inviteCode:makeInviteCode(), owner:"أكرم", mine:false, listeners:132, seed:0,
+      colors:["rgba(76,43,179,.52)","rgba(9,11,24,.92)"], chat:[roomChat("Dream","مرحباً بك في ليلة النجوم العربية",true),roomChat("ليان","الألعاب تحت الغرفة، جرّب حفلة الفواكه معانا"),roomChat("يوسف","الهدية الجديدة قوية بزاف!")] },
+    { id:"friends", name:"مجلس الأصدقاء", topic:"غرفة خاصة للأصدقاء المقربين", privacy:"private", password:"dream", inviteCode:"DRM-FRIEND", owner:"ليان", mine:false, listeners:48, seed:1,
+      colors:["rgba(15,95,86,.5)","rgba(7,18,24,.94)"], chat:[roomChat("Dream","هذه غرفة خاصة تجريبية. كلمة السر للتجربة: dream",true),roomChat("سارة","مرحباً بمن دخل بالدعوة")] },
+    { id:"games", name:"صالة الألعاب الليلية", topic:"أوليمبوس، فواكه، و777 مع الغرفة", privacy:"public", password:"", inviteCode:makeInviteCode(), owner:"يوسف", mine:false, listeners:286, seed:2,
+      colors:["rgba(138,84,16,.48)","rgba(18,10,24,.94)"], chat:[roomChat("Dream","جولة جديدة تبدأ قريباً",true),roomChat("أمين","من يجرّب بوابة أوليمبوس؟")] },
+    { id:"music", name:"سهرة موسيقية", topic:"غناء وطلبات أغاني وحديث خفيف", privacy:"public", password:"", inviteCode:makeInviteCode(), owner:"نور", mine:false, listeners:94, seed:3,
+      colors:["rgba(124,43,179,.5)","rgba(10,10,28,.94)"], chat:[roomChat("نور","اطلب أغنيتك في الدردشة"),roomChat("كريم","سهرة جميلة الليلة")] },
+    { id:"vip", name:"مجلس VIP", topic:"غرفة خاصة هادئة بكلمة سر", privacy:"private", password:"vip", inviteCode:"DRM-VIP777", owner:"سارة", mine:false, listeners:27, seed:4,
+      colors:["rgba(92,56,5,.52)","rgba(10,8,18,.96)"], chat:[roomChat("Dream","غرفة VIP تجريبية. كلمة السر: vip",true)] },
+    { id:"algeria", name:"قهوة الجزائر", topic:"لهجة جزائرية وضحك ونقاش يومي", privacy:"public", password:"", inviteCode:makeInviteCode(), owner:"أمين", mine:false, listeners:173, seed:5,
+      colors:["rgba(21,101,52,.46)","rgba(7,18,20,.94)"], chat:[roomChat("أمين","مرحباً بالجميع في قهوة الجزائر"),roomChat("ليان","واش راكم اليوم؟")] }
+  ];
+}
+function loadRooms() {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(ROOMS_KEY) || "null");
+    if (parsed && Array.isArray(parsed.rooms) && parsed.rooms.length) {
+      return { rooms: parsed.rooms, activeRoomId: parsed.activeRoomId || parsed.rooms[0].id };
+    }
+  } catch (_) {}
+  const rooms = defaultRooms();
+  return { rooms, activeRoomId: rooms[0].id };
+}
+let roomState = loadRooms();
+function saveRooms() {
+  try { window.localStorage.setItem(ROOMS_KEY, JSON.stringify(roomState)); } catch (_) {}
+}
+function activeRoom() {
+  return roomState.rooms.find((room) => room.id === roomState.activeRoomId) || roomState.rooms[0];
+}
+function roomIsAccessible(room) {
+  return room.privacy === "public" || room.mine || unlockedRooms.has(room.id);
+}
+function renderRooms() {
+  elements.roomsGrid.replaceChildren();
+  const visible = roomState.rooms.filter((room) =>
+    roomFilter === "all" || (roomFilter === "mine" ? room.mine : room.privacy === roomFilter));
+  if (!visible.length) {
+    const empty = document.createElement("div"); empty.className = "rooms-empty";
+    empty.textContent = roomFilter === "mine" ? "ما عندك حتى غرفة بعد. أنشئ أول غرفة من الزر أعلاه." : "لا توجد غرف في هذا التصنيف.";
+    elements.roomsGrid.append(empty); return;
+  }
+  visible.forEach((room) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `room-card${room.id === roomState.activeRoomId ? " active" : ""}`;
+    card.style.setProperty("--room-a", room.colors?.[0] || "rgba(76,43,179,.5)");
+    card.style.setProperty("--room-b", room.colors?.[1] || "rgba(9,11,24,.92)");
+    card.setAttribute("aria-label", `دخول غرفة ${room.name}`);
+    card.innerHTML = `
+      <span class="room-card-top">
+        <span class="room-privacy ${room.privacy}"><svg aria-hidden="true"><use href="#icon-${room.privacy === "private" ? "lock" : "globe"}"/></svg>${room.privacy === "private" ? "خاصة" : "عامة"}</span>
+        <span class="room-live-count"><i></i>${formatCoins(room.listeners)} مستمع</span>
+      </span>
+      <h3></h3><p></p>
+      <span class="room-card-meta"><span class="room-owner"><i></i><span></span></span><span class="room-enter">${room.id === roomState.activeRoomId ? "أنت هنا" : "دخول"}</span></span>`;
+    card.querySelector("h3").textContent = room.name;
+    card.querySelector("p").textContent = room.topic || "غرفة صوتية";
+    card.querySelector(".room-owner span").textContent = room.mine ? "غرفتك" : `صاحبها ${room.owner}`;
+    card.addEventListener("click", () => selectRoom(room.id));
+    elements.roomsGrid.append(card);
+  });
+}
+const seatNamePools = [
+  ["أكرم","ليان","يوسف","سارة","أمين","نور","كريم"],
+  ["ليان","سارة","نور","أمين","كريم","يوسف","ريم"],
+  ["يوسف","أمين","كريم","ليان","سارة","ريم","نور"],
+  ["نور","ريم","ليان","سارة","يوسف","أمين","كريم"],
+  ["سارة","نور","ريم","ليان","كريم","يوسف","أمين"],
+  ["أمين","كريم","يوسف","نور","ليان","سارة","ريم"]
+];
 function renderSeats() {
+  const room = activeRoom();
+  const names = seatNamePools[Math.abs(room.seed || 0) % seatNamePools.length];
+  const roles = [room.mine ? "صاحب الغرفة" : `صاحبها ${room.owner}`,"مشرفة","متحدث","متحدثة","متحدث","متحدثة","متحدث"];
+  const colors = [["#7c5cff","#24124f"],["#d94f9e","#4c1230"],["#37c8e8","#123a5c"],["#35d6a4","#0b3d34"],["#f6c453","#6b3d08"],["#9d7bff","#2b1766"],["#67e8f9","#164e63"]];
   elements.seats.replaceChildren();
-  seats.forEach(([name, role, initial, colorA, colorB, speaking]) => {
+  names.forEach((name, index) => {
+    const speaking = [0,2,5].includes((index + (room.seed || 0)) % 7);
     const seat = document.createElement("div");
     seat.className = `seat${speaking ? " speaking" : ""}`;
     const avatar = document.createElement("div");
     avatar.className = "seat-avatar";
-    avatar.style.setProperty("--seat-a", colorA);
-    avatar.style.setProperty("--seat-b", colorB);
-    avatar.textContent = initial;
-    const mic = document.createElement("span");
-    mic.className = "seat-mic";
-    mic.textContent = name === "مقعد فارغ" ? "＋" : "🎙";
-    avatar.append(mic);
-    const label = document.createElement("span");
-    label.className = "seat-name";
-    label.textContent = name;
-    const roleEl = document.createElement("span");
-    roleEl.className = "seat-role";
-    roleEl.textContent = role;
-    seat.append(avatar, label, roleEl);
-    elements.seats.append(seat);
+    avatar.style.setProperty("--seat-a", colors[index][0]);
+    avatar.style.setProperty("--seat-b", colors[index][1]);
+    avatar.innerHTML = avatarSvg(index + (room.seed || 0));
+    const monogram = document.createElement("span"); monogram.className = "seat-monogram"; monogram.textContent = name.slice(0,1);
+    const mic = document.createElement("span"); mic.className = "seat-mic";
+    mic.innerHTML = `<svg aria-hidden="true"><use href="#icon-mic"/></svg>`;
+    avatar.append(monogram, mic);
+    const label = document.createElement("span"); label.className = "seat-name"; label.textContent = name;
+    const roleEl = document.createElement("span"); roleEl.className = "seat-role"; roleEl.textContent = roles[index];
+    seat.append(avatar, label, roleEl); elements.seats.append(seat);
   });
+  const emptySeat = document.createElement("div"); emptySeat.className = "seat empty";
+  emptySeat.innerHTML = `<div class="seat-avatar">${avatarSvg(0,true)}<span class="seat-mic"><svg aria-hidden="true"><use href="#icon-plus"/></svg></span></div><span class="seat-name">مقعد فارغ</span><span class="seat-role">اطلب الميك</span>`;
+  elements.seats.append(emptySeat);
 }
-
-function addChat(name, text, system = false) {
-  const line = document.createElement("div");
-  line.className = `chat-line${system ? " system" : ""}`;
-  const strong = document.createElement("strong");
-  strong.textContent = `${name}: `;
-  line.append(strong, document.createTextNode(text));
-  elements.chatMessages.append(line);
-  while (elements.chatMessages.children.length > 40) elements.chatMessages.firstElementChild.remove();
+function renderChat() {
+  const room = activeRoom();
+  elements.chatMessages.replaceChildren();
+  (room.chat || []).slice(-40).forEach((entry) => {
+    const line = document.createElement("div");
+    line.className = `chat-line${entry.system ? " system" : ""}`;
+    const strong = document.createElement("strong"); strong.textContent = `${entry.name}: `;
+    line.append(strong, document.createTextNode(entry.text));
+    elements.chatMessages.append(line);
+  });
   elements.chatMessages.scrollTop = elements.chatMessages.scrollHeight;
 }
-
-function seedChat() {
-  addChat("Dream", "مرحباً بك في غرفة ليلة النجوم ✨", true);
-  addChat("ليان", "الألعاب تحت الغرفة، جرّب حفلة الفواكه معانا 🍓");
-  addChat("يوسف", "الهدية الجديدة قوية بزاف!");
+function addChat(name, text, system = false) {
+  const room = activeRoom();
+  room.chat = Array.isArray(room.chat) ? room.chat : [];
+  room.chat.push(roomChat(name, text, system));
+  room.chat = room.chat.slice(-60);
+  saveRooms(); renderChat();
 }
-
+function fillRoomSettings() {
+  const room = activeRoom();
+  elements.settingsRoomName.value = room.name;
+  elements.settingsRoomTopic.value = room.topic || "";
+  elements.settingsRoomPrivacy.value = room.privacy;
+  elements.settingsRoomPassword.value = room.password || "";
+  const editable = Boolean(room.mine);
+  [elements.settingsRoomName,elements.settingsRoomTopic,elements.settingsRoomPrivacy,elements.settingsRoomPassword,
+   elements.regenerateInviteButton,elements.deleteRoomButton].forEach((el)=>{ el.disabled = !editable; });
+  elements.roomSettingsForm.querySelector('button[type="submit"]').disabled = !editable;
+  elements.roomSettingsHint.textContent = editable ? "أنت صاحب هذه الغرفة" : `صاحب الغرفة: ${room.owner} — الإعدادات للعرض فقط`;
+}
+function renderActiveRoom() {
+  const room = activeRoom();
+  elements.roomTitle.textContent = room.name;
+  elements.roomTopic.textContent = room.topic || "غرفة صوتية";
+  elements.roomPrivacyBadge.className = `privacy-badge${room.privacy === "private" ? " private" : ""}`;
+  elements.roomPrivacyBadge.innerHTML = `<svg aria-hidden="true"><use href="#icon-${room.privacy === "private" ? "lock" : "globe"}"/></svg>${room.privacy === "private" ? "غرفة خاصة" : "غرفة عامة"}`;
+  elements.roomInviteBadge.textContent = room.privacy === "private" ? room.inviteCode : "دخول مفتوح";
+  elements.listenersCount.textContent = `${formatCoins(room.listeners)} مستمعاً`;
+  elements.chatRoomName.textContent = room.name;
+  elements.activeRoomGameLabel.textContent = room.name;
+  renderRooms(); renderSeats(); renderChat(); fillRoomSettings(); saveRooms();
+}
+async function selectRoom(roomId, viaInvite = false) {
+  const room = roomState.rooms.find((item) => item.id === roomId);
+  if (!room) return false;
+  await audio.ensure();
+  if (!roomIsAccessible(room) && !viaInvite) {
+    const password = window.prompt(`غرفة «${room.name}» خاصة. أدخل كلمة السر أو استخدم رمز الدعوة:`);
+    if (password === null) return false;
+    if (password !== room.password && password.trim().toUpperCase() !== room.inviteCode) {
+      showToast("كلمة السر أو رمز الدعوة غير صحيح"); audio.play("lose"); return false;
+    }
+    unlockedRooms.add(room.id);
+  }
+  if (viaInvite) unlockedRooms.add(room.id);
+  roomState.activeRoomId = room.id;
+  elements.roomSettingsForm.hidden = true;
+  renderActiveRoom();
+  audio.play("chip");
+  showToast(`دخلت غرفة ${room.name}`);
+  document.querySelector("#room").scrollIntoView({ behavior:"smooth", block:"start" });
+  return true;
+}
+document.querySelectorAll("[data-room-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    roomFilter = button.dataset.roomFilter;
+    document.querySelectorAll("[data-room-filter]").forEach((item)=>item.classList.toggle("active", item === button));
+    renderRooms();
+  });
+});
+elements.createRoomToggle.addEventListener("click", async () => {
+  await audio.ensure();
+  elements.createRoomForm.hidden = !elements.createRoomForm.hidden;
+  if (!elements.createRoomForm.hidden) elements.newRoomName.focus();
+});
+elements.createRoomCancel.addEventListener("click", () => { elements.createRoomForm.hidden = true; });
+elements.newRoomPrivacy.addEventListener("change", () => {
+  elements.newRoomPasswordWrap.hidden = elements.newRoomPrivacy.value !== "private";
+});
+elements.createRoomForm.addEventListener("submit", async (event) => {
+  event.preventDefault(); await audio.ensure();
+  const name = elements.newRoomName.value.trim();
+  if (!name) return;
+  const privacy = elements.newRoomPrivacy.value;
+  const password = elements.newRoomPassword.value.trim();
+  if (privacy === "private" && password.length < 3) { showToast("اختر كلمة سر من 3 أحرف على الأقل"); return; }
+  const room = {
+    id:`room-${Date.now()}`, name, topic:elements.newRoomTopic.value.trim() || "غرفة صوتية جديدة",
+    privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(), owner:"أنت", mine:true,
+    listeners:1, seed:roomState.rooms.length,
+    colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
+    chat:[roomChat("Dream",`تم إنشاء غرفة ${name}`,true)]
+  };
+  roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id;
+  elements.createRoomForm.reset(); elements.newRoomPasswordWrap.hidden = true; elements.createRoomForm.hidden = true;
+  renderActiveRoom(); audio.play("win");
+  showToast(privacy === "private" ? `تم إنشاء الغرفة الخاصة. رمز الدعوة ${room.inviteCode}` : "تم إنشاء الغرفة العامة");
+  document.querySelector("#room").scrollIntoView({ behavior:"smooth", block:"start" });
+});
+elements.joinRoomForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const code = elements.joinRoomCode.value.trim().toUpperCase();
+  const room = roomState.rooms.find((item)=>item.inviteCode === code);
+  if (!room) { showToast("رمز الدعوة غير موجود"); audio.play("lose"); return; }
+  elements.joinRoomCode.value = "";
+  await selectRoom(room.id, true);
+});
+elements.roomSettingsToggle.addEventListener("click", async () => {
+  await audio.ensure(); fillRoomSettings();
+  elements.roomSettingsForm.hidden = !elements.roomSettingsForm.hidden;
+});
+elements.roomSettingsForm.addEventListener("submit", async (event) => {
+  event.preventDefault(); await audio.ensure();
+  const room = activeRoom(); if (!room.mine) return;
+  const privacy = elements.settingsRoomPrivacy.value;
+  const password = elements.settingsRoomPassword.value.trim();
+  if (privacy === "private" && password.length < 3) { showToast("كلمة السر قصيرة"); return; }
+  room.name = elements.settingsRoomName.value.trim() || room.name;
+  room.topic = elements.settingsRoomTopic.value.trim();
+  room.privacy = privacy; room.password = privacy === "private" ? password : "";
+  if (!room.inviteCode) room.inviteCode = makeInviteCode();
+  renderActiveRoom(); audio.play("win"); showToast("تم حفظ إعدادات الغرفة");
+});
+elements.copyInviteButton.addEventListener("click", async () => {
+  const code = activeRoom().inviteCode;
+  try { await navigator.clipboard.writeText(code); showToast(`تم نسخ رمز الدعوة ${code}`); }
+  catch (_) { window.prompt("رمز الدعوة:", code); }
+});
+elements.regenerateInviteButton.addEventListener("click", async () => {
+  const room = activeRoom(); if (!room.mine) return;
+  room.inviteCode = makeInviteCode(); renderActiveRoom(); showToast(`رمز الدعوة الجديد ${room.inviteCode}`);
+});
+elements.deleteRoomButton.addEventListener("click", async () => {
+  const room = activeRoom(); if (!room.mine) return;
+  if (!window.confirm(`حذف غرفة «${room.name}» من هذا الجهاز؟`)) return;
+  roomState.rooms = roomState.rooms.filter((item)=>item.id !== room.id);
+  if (!roomState.rooms.length) roomState.rooms = defaultRooms();
+  roomState.activeRoomId = roomState.rooms[0].id;
+  elements.roomSettingsForm.hidden = true; renderActiveRoom(); showToast("تم حذف الغرفة");
+});
 elements.chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const text = elements.chatInput.value.trim();
-  if (!text) return;
-  await audio.ensure();
-  addChat("أنت", text);
-  elements.chatInput.value = "";
-  audio.play("click");
-  window.setTimeout(() => addChat("نور", "وصلت رسالتك، مرحباً بيك في الغرفة 🌙"), 750);
+  const text = elements.chatInput.value.trim(); if (!text) return;
+  await audio.ensure(); addChat("أنت", text); elements.chatInput.value = ""; audio.play("click");
+  const roomId = activeRoom().id;
+  window.setTimeout(() => { if (activeRoom().id === roomId) addChat("نور", "وصلت رسالتك، مرحباً بيك في الغرفة"); }, 750);
 });
-
 elements.raiseHand.addEventListener("click", async () => {
-  await audio.ensure();
-  audio.play("chip");
-  addChat("Dream", "رفعت يدك لطلب الميكروفون ✋", true);
+  await audio.ensure(); audio.play("chip");
+  addChat("Dream", "رفعت يدك لطلب الميكروفون", true);
   showToast("تم إرسال طلب الميك داخل النموذج");
 });
-
 elements.giftButton.addEventListener("click", async () => {
   if (busy.gift) return;
   await audio.ensure();
-  if (!debit(100, "هدية نجمة Dream")) return;
-  busy.gift = true;
-  elements.giftButton.disabled = true;
-  elements.giftOverlay.hidden = false;
-  elements.giftOverlay.setAttribute("aria-hidden", "false");
-  addChat("Dream", "أرسلت هدية نجمة Dream إلى الغرفة ✨", true);
-  audio.play("gift");
-  await wait(3850);
-  elements.giftOverlay.hidden = true;
-  elements.giftOverlay.setAttribute("aria-hidden", "true");
-  elements.giftButton.disabled = false;
-  busy.gift = false;
+  if (!debit(100, `هدية أميرة النجوم في ${activeRoom().name}`)) return;
+  busy.gift = true; elements.giftButton.disabled = true;
+  elements.giftOverlay.hidden = false; elements.giftOverlay.setAttribute("aria-hidden", "false");
+  addChat("Dream", "أرسلت هدية أميرة النجوم إلى الغرفة", true);
+  audio.play("gift"); await wait(3850);
+  elements.giftOverlay.hidden = true; elements.giftOverlay.setAttribute("aria-hidden", "true");
+  elements.giftButton.disabled = false; busy.gift = false;
 });
 
 /* ---------- الميكروفون: اختياري فقط ---------- */
@@ -501,7 +815,7 @@ async function startMicrophone() {
     microphone.muted = false;
     setMicButtons(true);
     elements.micStatus.textContent = "الميك يعمل للاختبار المحلي فقط، وصوتك لا يُرسل لأي شخص.";
-    addChat("Dream", "بدأت اختبار الميكروفون محلياً 🎙", true);
+    addChat("Dream", "بدأت اختبار الميكروفون محلياً", true);
     updateMicMeter();
   } catch (error) {
     console.warn("تعذر تشغيل الميكروفون.", error);
@@ -580,7 +894,7 @@ elements.soundToggle.addEventListener("click", async () => {
   const next = !audio.enabled;
   audio.setEnabled(next);
   elements.soundToggle.setAttribute("aria-pressed", String(next));
-  elements.soundIcon.textContent = next ? "🔊" : "🔇";
+  elements.soundIcon.innerHTML = `<svg aria-hidden="true"><use href="#icon-${next ? "sound" : "mute"}"/></svg>`;
   elements.soundText.textContent = next ? "صوت الألعاب يعمل" : "صوت الألعاب مكتوم";
   if (next) {
     await audio.ensure();
@@ -619,19 +933,19 @@ elements.resetWallet.addEventListener("click", async () => {
 
 /* ---------- أوليمبوس ---------- */
 const olympusSymbols = [
-  { id: "crown", icon: "👑", weight: 5, pays: [10, 25, 50] },
-  { id: "bolt", icon: "⚡", weight: 8, pays: [2.5, 10, 25] },
-  { id: "gem", icon: "💎", weight: 11, pays: [2, 5, 15] },
-  { id: "vase", icon: "🏺", weight: 14, pays: [1.5, 2, 12] },
-  { id: "trident", icon: "🔱", weight: 16, pays: [1, 1.5, 10] },
-  { id: "moon", icon: "🌙", weight: 18, pays: [0.8, 1.2, 8] },
-  { id: "star", icon: "⭐", weight: 20, pays: [0.5, 1, 5] }
+  { id: "crown", icon: "crown", weight: 5, pays: [10, 25, 50] },
+  { id: "bolt", icon: "bolt", weight: 8, pays: [2.5, 10, 25] },
+  { id: "gem", icon: "gem", weight: 11, pays: [2, 5, 15] },
+  { id: "vase", icon: "vase", weight: 14, pays: [1.5, 2, 12] },
+  { id: "trident", icon: "trident", weight: 16, pays: [1, 1.5, 10] },
+  { id: "moon", icon: "moon", weight: 18, pays: [0.8, 1.2, 8] },
+  { id: "star", icon: "star", weight: 20, pays: [0.5, 1, 5] }
 ];
 const olympusById = Object.fromEntries(olympusSymbols.map((symbol) => [symbol.id, symbol]));
 
 function randomOlympusCell() {
   const roll = randomInt(1000);
-  if (roll < 18) return { type: "scatter", id: "scatter", icon: "🌠" };
+  if (roll < 18) return { type: "scatter", id: "scatter", icon: "scatter" };
   if (roll < 43) {
     const value = weightedPick([
       { value: 2, weight: 35 }, { value: 3, weight: 25 }, { value: 5, weight: 18 },
@@ -652,7 +966,7 @@ function renderOlympus(grid, winningIndexes = new Set()) {
   grid.forEach((cell, index) => {
     const div = document.createElement("div");
     div.className = `olympus-cell${cell.type === "scatter" ? " scatter" : ""}${cell.type === "orb" ? " orb" : ""}${winningIndexes.has(index) ? " win" : ""}`;
-    div.textContent = cell.icon;
+    div.innerHTML = cell.type === "orb" ? `<span class="orb-value">${cell.icon}</span>` : olympusSvg(cell.icon);
     div.setAttribute("aria-label", cell.type === "orb" ? `مضاعف ${cell.value}` : cell.id);
     elements.olympusGrid.append(div);
   });
@@ -673,7 +987,7 @@ function evaluateOlympus(grid) {
     const tier = indexes.length >= 12 ? 2 : indexes.length >= 10 ? 1 : 0;
     payoutMultiplier += olympusById[id].pays[tier];
     indexes.forEach((index) => winningIndexes.add(index));
-    winningSymbols.push(`${olympusById[id].icon}×${indexes.length}`);
+    winningSymbols.push(`${id}×${indexes.length}`);
   });
   return { payoutMultiplier, winningIndexes, winningSymbols };
 }
@@ -708,7 +1022,7 @@ async function playOlympus() {
   elements.olympusSpin.disabled = true;
   renderWallet();
   audio.play("spin");
-  elements.olympusMessage.textContent = usingFreeSpin ? "لفة مجانية... البرق يقترب ⚡" : "تدور بوابة أوليمبوس...";
+  elements.olympusMessage.textContent = usingFreeSpin ? "لفة مجانية... البرق يقترب" : "تدور بوابة أوليمبوس...";
 
   let grid = randomOlympusGrid();
   const scatterCount = grid.filter((cell) => cell.type === "scatter").length;
@@ -764,7 +1078,7 @@ async function playOlympus() {
     const awarded = 10 + (scatterCount - 4) * 5;
     state.olympusFreeSpins += awarded;
     if (!usingFreeSpin) state.olympusTotalMultiplier = 1;
-    elements.olympusMessage.textContent = `🌠 ${scatterCount} رموز خاصة! ربحت ${awarded} لفات مجانية.`;
+    elements.olympusMessage.textContent = `${scatterCount} رموز خاصة! ربحت ${awarded} لفات مجانية.`;
     audio.play("bigWin");
   }
 
@@ -778,8 +1092,8 @@ async function playOlympus() {
     if (scatterCount < 4) {
       elements.olympusMessage.textContent = `فزت بـ ${formatCoins(finalWin)} عملة${cascadeCount ? ` بعد ${cascadeCount} تتابع` : ""}.`;
     }
-    audio.play(finalWin >= bet * 25 ? "bigWin" : "win");
-    addChat("Dream", `فاز لاعب بـ ${formatCoins(finalWin)} عملة في أوليمبوس ⚡`, true);
+    audio.play(finalWin >= bet * 25 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-olympus"));
+    addChat("Dream", `فاز لاعب بـ ${formatCoins(finalWin)} عملة في أوليمبوس`, true);
   } else {
     if (scatterCount < 4) elements.olympusMessage.textContent = "لا فوز هذه المرة. جرّب تدويرة أخرى.";
     audio.play("lose");
@@ -796,14 +1110,14 @@ elements.olympusSpin.addEventListener("click", playOlympus);
 
 /* ---------- حفلة الفواكه ---------- */
 const fruitPartyFruits = [
-  { id: "orange", name: "برتقال", icon: "🍊", multiplier: 5 },
-  { id: "lemon", name: "ليمون", icon: "🍋", multiplier: 5 },
-  { id: "grape", name: "عنب", icon: "🍇", multiplier: 5 },
-  { id: "apple", name: "تفاح", icon: "🍎", multiplier: 5 },
-  { id: "strawberry", name: "فراولة", icon: "🍓", multiplier: 10 },
-  { id: "mango", name: "مانجو", icon: "🥭", multiplier: 15 },
-  { id: "watermelon", name: "بطيخ", icon: "🍉", multiplier: 25 },
-  { id: "cherry", name: "كرز", icon: "🍒", multiplier: 45 }
+  { id: "orange", name: "برتقال", icon: "orange", multiplier: 5 },
+  { id: "lemon", name: "ليمون", icon: "lemon", multiplier: 5 },
+  { id: "grape", name: "عنب", icon: "grape", multiplier: 5 },
+  { id: "apple", name: "تفاح", icon: "apple", multiplier: 5 },
+  { id: "strawberry", name: "فراولة", icon: "strawberry", multiplier: 10 },
+  { id: "mango", name: "مانجو", icon: "mango", multiplier: 15 },
+  { id: "watermelon", name: "بطيخ", icon: "watermelon", multiplier: 25 },
+  { id: "cherry", name: "كرز", icon: "cherry", multiplier: 45 }
 ];
 const selectedFruits = new Set(["strawberry", "watermelon"]);
 
@@ -824,7 +1138,7 @@ function renderFruitParty(lightIndex = -1, winnerId = null, botBets = {}) {
     }
     const icon = document.createElement("span");
     icon.className = "fruit-icon";
-    icon.textContent = fruit.icon;
+    icon.innerHTML = fruitSvg(fruit.icon);
     const name = document.createElement("strong");
     name.textContent = fruit.name;
     const multiplier = document.createElement("small");
@@ -904,12 +1218,12 @@ async function playFruitParty() {
   const won = selectedFruits.has(winner.id);
   if (won) {
     const prize = betPerFruit * winner.multiplier;
-    credit(prize, `فوز حفلة الفواكه ${winner.icon}`);
-    elements.fruitMessage.textContent = `${winner.icon} ${winner.name} فازت! ربحت ${formatCoins(prize)} عملة ×${winner.multiplier}.`;
-    audio.play(prize >= totalBet * 5 ? "bigWin" : "win");
-    addChat("Dream", `حفلة الفواكه وقفت على ${winner.icon} ${winner.name}`, true);
+    credit(prize, `فوز حفلة الفواكه ${winner.name}`);
+    elements.fruitMessage.textContent = `${winner.name} فازت! ربحت ${formatCoins(prize)} عملة ×${winner.multiplier}.`;
+    audio.play(prize >= totalBet * 5 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-fruitParty"));
+    addChat("Dream", `حفلة الفواكه وقفت على ${winner.name}`, true);
   } else {
-    elements.fruitMessage.textContent = `${winner.icon} ${winner.name} هي النتيجة. ما كانتش ضمن اختياراتك.`;
+    elements.fruitMessage.textContent = `${winner.name} هي النتيجة. ما كانتش ضمن اختياراتك.`;
     audio.play("lose");
     addHistory(`حفلة الفواكه: ${winner.name}`, 0);
   }
@@ -925,14 +1239,14 @@ elements.fruitStart.addEventListener("click", playFruitParty);
 
 /* ---------- فاكهة الحظ ---------- */
 const luckySegments = [
-  { id: "watermelon", label: "بطيخ", icon: "🍉", multiplier: 2 },
+  { id: "watermelon", label: "بطيخ", icon: "watermelon", multiplier: 2 },
   { id: "seventySeven", label: "77", icon: "77", multiplier: 8 },
-  { id: "plum", label: "برقوق", icon: "🫐", multiplier: 2 },
-  { id: "watermelon", label: "بطيخ", icon: "🍉", multiplier: 2 },
-  { id: "plum", label: "برقوق", icon: "🫐", multiplier: 2 },
-  { id: "watermelon", label: "بطيخ", icon: "🍉", multiplier: 2 },
+  { id: "plum", label: "برقوق", icon: "plum", multiplier: 2 },
+  { id: "watermelon", label: "بطيخ", icon: "watermelon", multiplier: 2 },
+  { id: "plum", label: "برقوق", icon: "plum", multiplier: 2 },
+  { id: "watermelon", label: "بطيخ", icon: "watermelon", multiplier: 2 },
   { id: "seventySeven", label: "77", icon: "77", multiplier: 8 },
-  { id: "plum", label: "برقوق", icon: "🫐", multiplier: 2 }
+  { id: "plum", label: "برقوق", icon: "plum", multiplier: 2 }
 ];
 let luckyChoice = "watermelon";
 let luckyRotation = 0;
@@ -981,16 +1295,16 @@ async function playLuckyFruit() {
     const bonusFruit = randomInt(2) === 0 ? "watermelon" : "plum";
     if (bonusFruit === luckyChoice) {
       prize += bet * 2;
-      bonusText = ` ومعها فاكهة إضافية ${bonusFruit === "watermelon" ? "🍉" : "🫐"}!`;
+      bonusText = ` ومعها فاكهة إضافية ${bonusFruit === "watermelon" ? "بطيخ" : "برقوق"}!`;
     }
   }
 
   if (prize > 0) {
-    credit(prize, `فوز فاكهة الحظ ${result.icon}`);
-    elements.luckyMessage.textContent = `وقفت على ${result.icon} ${result.label}${bonusText} ربحت ${formatCoins(prize)} عملة.`;
-    audio.play(result.id === "seventySeven" ? "bigWin" : "win");
+    credit(prize, `فوز فاكهة الحظ ${result.label}`);
+    elements.luckyMessage.textContent = `وقفت على ${result.label}${bonusText} ربحت ${formatCoins(prize)} عملة.`;
+    audio.play(result.id === "seventySeven" ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-luckyFruit"));
   } else {
-    elements.luckyMessage.textContent = `وقفت على ${result.icon} ${result.label}. حظ أوفر في الجولة الجاية.`;
+    elements.luckyMessage.textContent = `وقفت على ${result.label}. حظ أوفر في الجولة الجاية.`;
     audio.play("lose");
     addHistory(`فاكهة الحظ: ${result.label}`, 0);
   }
@@ -1004,12 +1318,12 @@ elements.luckySpin.addEventListener("click", playLuckyFruit);
 /* ---------- الأصلية 777 ---------- */
 const classicSymbols = [
   { id: "seven", icon: "7", weight: 4, triple: 50 },
-  { id: "diamond", icon: "💎", weight: 7, triple: 25 },
-  { id: "bell", icon: "🔔", weight: 12, triple: 15 },
-  { id: "cherry", icon: "🍒", weight: 18, triple: 10 },
-  { id: "lemon", icon: "🍋", weight: 20, triple: 7 },
-  { id: "grape", icon: "🍇", weight: 20, triple: 6 },
-  { id: "orange", icon: "🍊", weight: 22, triple: 5 }
+  { id: "diamond", icon: "gem", weight: 7, triple: 25 },
+  { id: "bell", icon: "bell", weight: 12, triple: 15 },
+  { id: "cherry", icon: "cherry", weight: 18, triple: 10 },
+  { id: "lemon", icon: "lemon", weight: 20, triple: 7 },
+  { id: "grape", icon: "grape", weight: 20, triple: 6 },
+  { id: "orange", icon: "orange", weight: 22, triple: 5 }
 ];
 const classicById = Object.fromEntries(classicSymbols.map((symbol) => [symbol.id, symbol]));
 
@@ -1026,7 +1340,7 @@ function renderClassic(grid, winning = new Set(), spinning = false) {
       const index = row * 3 + col;
       const cell = document.createElement("div");
       cell.className = `reel-cell${row === 1 ? " center" : ""}${winning.has(index) ? " win" : ""}`;
-      cell.textContent = grid[index].icon;
+      cell.innerHTML = classicSvg(grid[index].icon);
       reel.append(cell);
     }
     elements.classicReels.append(reel);
@@ -1085,13 +1399,13 @@ async function playClassic777() {
     prize += jackpotPrize;
     state.jackpot = 25000;
     credit(prize, "جاكبوت الأصلية 777");
-    elements.classicMessage.textContent = `777 على الخط الأوسط! فتحت الجاكبوت وربحت ${formatCoins(prize)} عملة 🎉`;
+    elements.classicMessage.textContent = `777 على الخط الأوسط! فتحت الجاكبوت وربحت ${formatCoins(prize)} عملة`;
     audio.play("bigWin");
     addChat("Dream", `انفتح جاكبوت 777 بقيمة ${formatCoins(jackpotPrize)} عملة!`, true);
   } else if (prize > 0) {
     credit(prize, "فوز الأصلية 777");
     elements.classicMessage.textContent = `خط فائز! ربحت ${formatCoins(prize)} عملة.`;
-    audio.play(prize >= bet * 20 ? "bigWin" : "win");
+    audio.play(prize >= bet * 20 ? "bigWin" : "win"); burstParticles(document.querySelector("#panel-classic777"));
   } else {
     elements.classicMessage.textContent = "لا خط فائز هذه المرة. الجاكبوت يكبر مع كل تدويرة.";
     audio.play("lose");
@@ -1133,8 +1447,11 @@ window.addEventListener("pagehide", () => {
 });
 
 /* ---------- البداية ---------- */
-renderSeats();
-seedChat();
+const giftPhoto = document.querySelector("#giftPhoto");
+if (giftPhoto && window.DREAM_ART) giftPhoto.src = window.DREAM_ART.olympus;
+document.querySelectorAll("[data-wheel-icon]").forEach((el)=>{ el.innerHTML = fruitSvg(el.dataset.wheelIcon); });
+document.querySelectorAll("[data-choice-icon]").forEach((el)=>{ el.innerHTML = fruitSvg(el.dataset.choiceIcon); });
+renderActiveRoom();
 renderBetOptions();
 renderWallet();
 renderHistory();
