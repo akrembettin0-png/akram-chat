@@ -871,3 +871,24 @@ button.seat{background:none;border:0;padding:0;font:inherit;color:inherit}
 .seat-manageable{cursor:pointer}
 .seat-manageable:hover .empty-avatar{border-color:rgba(246,196,83,.65)}
 .seat-locked .empty-avatar{color:#ffb3c0;background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.12),transparent 38%),linear-gradient(150deg,rgba(230,57,80,.3),rgba(42,10,18,.6))}
+
+
+/* ===== Coin-trail + mic-seat layout fix =====
+   Empty seats must stay in the grid. The mic badge class (.seat-mic) is
+   absolutely positioned, so empty seats use .mic-seat-empty instead. */
+.seats-grid{width:100%;max-width:820px;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px 6px;margin:22px auto 14px}
+.seats-grid>.seat{min-width:0;width:100%;text-align:center;position:relative}
+.seats-grid .seat-avatar{width:min(58px,100%);max-width:58px}
+.seats-grid .seat-name,.seats-grid .seat-number{margin-top:6px;font-size:.82rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seats-grid .seat-role{font-size:.66rem;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-toolbar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:7px}
+.room-toolbar>button{min-width:0;overflow:hidden;padding:8px 1px;font-size:.62rem}
+.room-toolbar>button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-toolbar>button svg{width:20px;height:20px}
+@media (max-width:420px){
+  .seats-grid{gap:13px 4px}
+  .seats-grid .seat-avatar{width:min(52px,100%);max-width:52px}
+  .seats-grid .seat-mic{width:26px;height:26px}
+  .seats-grid .seat-mic svg{width:13px;height:13px}
+}
+@media (max-width:640px){.room{padding:16px 12px}}

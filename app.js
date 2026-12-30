@@ -635,7 +635,7 @@ const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)
 const motionWait = (ms) => wait(prefersReducedMotion ? Math.min(ms, 90) : ms);
 
 /* ---------- محرك مؤثرات فوز خفيف: Canvas واحد لكل لوحة، بلا مئات عناصر DOM ---------- */
-const DREAM_FX_MAX_PARTICLES = 36;
+const DREAM_FX_MAX_PARTICLES = 24;
 // Adaptive Olympus quality: 0=full, 1=balanced, 2=light. Downgrades only, to avoid oscillation.
 const olympusPerf = { level: 0, emaMs: 16.7, frames: 0, slowFrames: 0 };
 function noteOlympusFrame(dtMs) {
@@ -646,7 +646,7 @@ function noteOlympusFrame(dtMs) {
   if (olympusPerf.level < 2 && olympusPerf.frames > 24 && (olympusPerf.emaMs > 23 || olympusPerf.slowFrames >= 7)) {
     olympusPerf.level += 1; olympusPerf.frames = 0; olympusPerf.slowFrames = 0; olympusPerf.emaMs = 18;
     document.querySelector("#panel-olympus")?.setAttribute("data-perf-level", String(olympusPerf.level));
-    const fx = fxByPanel.get(document.querySelector("#panel-olympus")); if (fx) fx.width = 0;
+    const fx = fxByPanel.get(document.querySelector("#panel-olympus")); if (fx) fx.needsResize = true; // Never zero fx.width: clearRect(0,...) would leave coin trails.
   }
 }
 const fxByPanel = new WeakMap();
@@ -688,57 +688,83 @@ function fxState(panel) {
   canvas.className = "win-fx-canvas"; canvas.setAttribute("aria-hidden", "true");
   panel.append(canvas);
   fx = { canvas, ctx: canvas.getContext("2d", { alpha: true }), particles: [], pool: [], raf: 0,
-    last: 0, timers: new Set(), flashTimer: 0, banner: null, bannerRaf: 0, bannerTimer: 0, width: 0, height: 0 };
+    last: 0, timers: new Set(), flashTimer: 0, banner: null, bannerRaf: 0, bannerTimer: 0, width: 0, height: 0, dpr: 1, needsResize: true, running: false, generation: 0 };
   fxByPanel.set(panel, fx);
   return fx;
 }
 function fxResize(panel, fx) {
-  if (fx.width && fx.viewportWidth === window.innerWidth) return;
-  fx.viewportWidth = window.innerWidth;
   const width = Math.max(1, panel.clientWidth), height = Math.max(1, panel.clientHeight);
-  const dpr = panel.id === "panel-olympus" ? (olympusPerf.level >= 2 ? 0.75 : 1) : Math.min(window.devicePixelRatio || 1, 1.25);
-  if (fx.width !== width || fx.height !== height || fx.canvas.width !== Math.round(width*dpr)) {
-    fx.width = width; fx.height = height;
-    fx.canvas.width = Math.round(width*dpr); fx.canvas.height = Math.round(height*dpr);
+  const dpr = panel.id === "panel-olympus" ? (olympusPerf.level >= 2 ? 0.75 : 1) : Math.min(window.devicePixelRatio || 1, 1);
+  const backingWidth = Math.max(1, Math.round(width*dpr)), backingHeight = Math.max(1, Math.round(height*dpr));
+  if (fx.needsResize || fx.width !== width || fx.height !== height || fx.dpr !== dpr ||
+      fx.canvas.width !== backingWidth || fx.canvas.height !== backingHeight) {
+    fx.width = width; fx.height = height; fx.dpr = dpr; fx.needsResize = false;
+    if (fx.canvas.width !== backingWidth) fx.canvas.width = backingWidth;
+    if (fx.canvas.height !== backingHeight) fx.canvas.height = backingHeight;
     fx.ctx.setTransform(dpr,0,0,dpr,0,0);
   }
+}
+function fxClear(fx) {
+  // Clear the entire backing store in identity space every frame. Clearing only
+  // fx.width/fx.height is unsafe if layout/DPR changed or width was invalidated.
+  fx.ctx.setTransform(1,0,0,1,0,0);
+  fx.ctx.globalAlpha = 1;
+  fx.ctx.globalCompositeOperation = "source-over";
+  fx.ctx.clearRect(0,0,fx.canvas.width,fx.canvas.height);
+  fx.ctx.setTransform(fx.dpr || 1,0,0,fx.dpr || 1,0,0);
+}
+function fxStop(fx) {
+  fx.generation += 1;
+  fx.running = false;
+  if (fx.raf) cancelAnimationFrame(fx.raf);
+  fx.raf = 0;
+  fx.particles.length = 0;
+  fxClear(fx);
 }
 function fxParticle(fx) { return fx.pool.pop() || {}; }
 function fxSpawn(panel, kind, requested) {
   if (!panel || prefersReducedMotion) return;
   const fx = fxState(panel); fxResize(panel, fx);
   const isOlympus = panel.id === "panel-olympus";
-  const kindCap = isOlympus ? (kind === "coin" ? [10,7,4][olympusPerf.level] : [24,16,10][olympusPerf.level]) : DREAM_FX_MAX_PARTICLES;
+  const kindCap = isOlympus ? (kind === "coin" ? [6,5,3][olympusPerf.level] : [14,10,7][olympusPerf.level]) : (kind === "coin" ? 8 : 16);
+  // A new batch replaces the previous batch of the same kind; batches never stack.
+  fx.particles = fx.particles.filter((p) => p.kind !== kind);
   const room = Math.max(0, DREAM_FX_MAX_PARTICLES - fx.particles.length);
   const count = Math.min(requested, room, kindCap);
   const colors = ["#ffe28a","#f6c453","#b79cff","#67e8f9","#ff8ac2","#6ee7c8"];
   for (let i=0;i<count;i+=1) {
-    const p = fxParticle(fx); p.kind = kind; p.age = 0; p.delay = kind === "coin" ? Math.random()*0.32 : Math.random()*0.08;
+    const p = fxParticle(fx); p.kind = kind; p.age = 0; p.delay = kind === "coin" ? Math.random()*0.18 : Math.random()*0.05;
     if (kind === "coin") {
       p.x = fx.width*(0.06+Math.random()*0.88); p.y = -34-Math.random()*70;
-      p.vx = (Math.random()-.5)*54; p.vy = 150+Math.random()*130; p.gravity = 260;
-      p.size = 25+Math.random()*15; p.life = 1.55+Math.random()*0.45;
+      p.vx = (Math.random()-.5)*42; p.vy = 270+Math.random()*110; p.gravity = 520;
+      p.size = 18+Math.random()*9; p.life = 1.05+Math.random()*0.25;
     } else {
       const angle = Math.random()*Math.PI*2, speed = 105+Math.random()*285;
       p.x = fx.width/2; p.y = fx.height*0.56; p.vx = Math.cos(angle)*speed;
       p.vy = Math.sin(angle)*speed*0.72-125; p.gravity = 330;
-      p.size = 13+Math.random()*19; p.life = 0.82+Math.random()*0.38;
+      p.size = 10+Math.random()*14; p.life = 0.7+Math.random()*0.3;
     }
     p.rotation = Math.random()*Math.PI*2; p.spin = (Math.random()-.5)*11;
     p.color = colors[i % colors.length]; fx.particles.push(p);
   }
-  if (count && !fx.raf) { fx.last = performance.now(); fx.raf = requestAnimationFrame((now)=>fxFrame(panel,fx,now)); }
+  if (count && !fx.running) {
+    fx.running = true; fx.last = performance.now();
+    const generation = fx.generation;
+    fx.raf = requestAnimationFrame((now)=>fxFrame(panel,fx,now,generation));
+  }
 }
-function fxFrame(panel, fx, now) {
+function fxFrame(panel, fx, now, generation) {
+  if (generation !== fx.generation) return; // stale rAF chain: never draw again
   fx.raf = 0;
   const rawDtMs = now-fx.last; if (panel.id === "panel-olympus") noteOlympusFrame(rawDtMs);
-  const dt = Math.min(0.034, Math.max(0.001, rawDtMs/1000)); fx.last = now;
-  const { ctx } = fx; ctx.clearRect(0,0,fx.width,fx.height);
+  const dt = Math.min(0.05, Math.max(0.001, rawDtMs/1000)); fx.last = now;
+  fxResize(panel, fx);
+  const { ctx } = fx; fxClear(fx);
   for (let i=fx.particles.length-1;i>=0;i-=1) {
     const p = fx.particles[i];
     if (p.delay > 0) { p.delay -= dt; continue; }
     p.age += dt;
-    if (p.age >= p.life || p.y > fx.height+55) { fx.particles.splice(i,1); if (fx.pool.length<72) fx.pool.push(p); continue; }
+    if (p.age >= p.life || p.y > fx.height+40) { fx.particles.splice(i,1); if (fx.pool.length<72) fx.pool.push(p); continue; }
     p.vy += p.gravity*dt; p.vx *= (1-0.55*dt); p.x += p.vx*dt; p.y += p.vy*dt; p.rotation += p.spin*dt;
     const fadeIn = Math.min(1,p.age/0.08), fadeOut = Math.min(1,(p.life-p.age)/0.34);
     ctx.globalAlpha = Math.max(0,Math.min(fadeIn,fadeOut));
@@ -753,11 +779,14 @@ function fxFrame(panel, fx, now) {
     }
   }
   ctx.globalAlpha = 1;
-  if (fx.particles.length && document.visibilityState === "visible") fx.raf = requestAnimationFrame((next)=>fxFrame(panel,fx,next));
-  else { fx.particles.length = 0; ctx.clearRect(0,0,fx.width,fx.height); }
+  if (fx.particles.length && document.visibilityState === "visible") {
+    fx.raf = requestAnimationFrame((next)=>fxFrame(panel,fx,next,generation));
+  } else {
+    fx.running = false; fx.raf = 0; fx.particles.length = 0; fxClear(fx);
+  }
 }
-function burstParticles(panel, count = 30) { fxSpawn(panel, "spark", Math.min(count, 28)); }
-function coinRain(panel, count = 16) { fxSpawn(panel, "coin", Math.min(count, 14)); }
+function burstParticles(panel, count = 16) { fxSpawn(panel, "spark", Math.min(count, 16)); }
+function coinRain(panel, count = 8) { fxSpawn(panel, "coin", Math.min(count, 8)); }
 function panelFlash(panel, kind="win") {
   if (!panel) return;
   const fx = fxState(panel); window.clearTimeout(fx.flashTimer);
@@ -793,12 +822,13 @@ function celebratePanel(panel, game, amount, big=false, label="فوز") {
   if (!panel) return;
   const fx = fxState(panel);
   fx.timers.forEach((timer)=>window.clearTimeout(timer)); fx.timers.clear();
+  fxStop(fx);
   panelFlash(panel, game==="olympus"&&big ? "thunder" : "win");
   showWinBanner(panel, amount, label);
   audio.celebrate(game, big);
   // مراحل قصيرة: لا تنطلق الجسيمات والعملات والبانر والفلاش كلها في الإطار نفسه.
-  requestAnimationFrame(()=>burstParticles(panel, big ? 28 : 20));
-  const coinTimer = window.setTimeout(()=>coinRain(panel, big ? 12 : 9), 170);
+  requestAnimationFrame(()=>burstParticles(panel, big ? 16 : 12));
+  const coinTimer = window.setTimeout(()=>coinRain(panel, big ? 8 : 6), 170);
   fx.timers.add(coinTimer);
 }
 
@@ -1125,13 +1155,13 @@ function renderSeats() {
     const locked = lockedSeats.has(num);
     const seat = document.createElement(canManageSeats ? "button" : "div");
     if (canManageSeats) seat.type = "button";
-    seat.className = `seat empty seat-mic${locked ? " seat-locked" : ""}${canManageSeats ? " seat-manageable" : ""}`;
+    seat.className = `seat empty mic-seat-empty${locked ? " seat-locked" : ""}${canManageSeats ? " seat-manageable" : ""}`;
     seat.title = locked ? "مقعد مقفل من صاحب الغرفة" : "مقعد مايك فارغ ومفتوح";
     if (canManageSeats) seat.setAttribute("aria-label", locked ? `فتح المقعد ${num}` : `قفل المقعد ${num}`);
     const icon = locked
       ? `<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
       : `<svg aria-hidden="true"><use href="#icon-mic"/></svg>`;
-    seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span><span class="seat-role">${locked ? "مقعد مقفل" : "مقعد فارغ"}</span>`;
+    seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span><span class="seat-role">${locked ? "مقفل" : "فارغ"}</span>`;
     if (canManageSeats) {
       seat.addEventListener("click", () => {
         const current = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
@@ -1158,7 +1188,7 @@ function renderSeats() {
     const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
     const role = document.createElement("span"); role.className = "seat-role";
     const relation = isRoomOwner(activeRoom()) ? "صاحب الغرفة" : isRoomSupervisor(activeRoom()) ? "مشرف" : "متحدث";
-    role.textContent = `${relation} · ${state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي"}`;
+    role.textContent = relation; role.title = state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي";
     seat.append(avatar, label, role);
     return seat;
   };
@@ -1452,7 +1482,7 @@ elements.giftButton.addEventListener("click", async () => {
   elements.giftOverlay.hidden = false; elements.giftOverlay.setAttribute("aria-hidden", "false");
   addChat("Dream", "أرسلت هدية أميرة النجوم إلى الغرفة", true);
   elements.giftOverlay.classList.add("gift-celebrating");
-  burstParticles(elements.giftOverlay,38); coinRain(elements.giftOverlay,18);
+  burstParticles(elements.giftOverlay,16); coinRain(elements.giftOverlay,8);
   audio.setIntensity(0.92,4200); audio.play("gift"); await motionWait(3850);
   elements.giftOverlay.classList.remove("gift-celebrating");
   elements.giftOverlay.hidden = true; elements.giftOverlay.setAttribute("aria-hidden", "true");
@@ -1478,7 +1508,7 @@ function setMicButtons(active) {
     elements.enableMic.setAttribute("aria-pressed", String(state === "on"));
     elements.enableMic.classList.toggle("mic-on", state === "on");
     elements.enableMic.classList.toggle("mic-muted", state === "muted");
-    elements.enableMic.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg><span>${state === "on" ? "كتم الميكروفون" : state === "muted" ? "إلغاء كتم الميكروفون" : "تفعيل الميكروفون"}</span>`;
+    elements.enableMic.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg><span>${state === "on" ? "كتم" : state === "muted" ? "تشغيل" : "مايك"}</span>`;
   }
   document.body.classList.toggle("mic-tools-open", Boolean(microphone.stream));
   if (elements.micPanel) elements.micPanel.hidden = !(screen === "room" && microphone.stream);
@@ -1606,7 +1636,7 @@ document.querySelectorAll("[data-game-tab]").forEach((tab) => {
 function renderAudioControls() {
   elements.soundToggle.setAttribute("aria-pressed", String(audio.enabled));
   elements.soundIcon.innerHTML = `<svg aria-hidden="true"><use href="#icon-${audio.enabled ? "sound" : "mute"}"/></svg>`;
-  elements.soundText.textContent = audio.enabled ? "الصوت العام يعمل" : "الصوت العام مكتوم";
+  elements.soundText.textContent = audio.enabled ? "صوت" : "مكتوم";
   elements.musicToggle.setAttribute("aria-pressed", String(audio.musicEnabled));
   elements.musicToggle.classList.toggle("is-muted", !audio.musicEnabled);
   elements.musicToggleText.textContent = audio.musicEnabled ? "الموسيقى تعمل" : "الموسيقى مكتومة";
