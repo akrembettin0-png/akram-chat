@@ -503,7 +503,7 @@ const elements = {
   newRoomPrivacy: $("#newRoomPrivacy"), newRoomPasswordWrap: $("#newRoomPasswordWrap"), newRoomPassword: $("#newRoomPassword"),
   joinRoomForm: $("#joinRoomForm"), joinRoomCode: $("#joinRoomCode"),
   roomTitle: $("#roomTitle"), roomTopic: $("#roomTopic"), roomPrivacyBadge: $("#roomPrivacyBadge"),
-  roomInviteBadge: $("#roomInviteBadge"), listenersCount: $("#listenersCount"), chatRoomName: $("#chatRoomName"),
+  roomInviteBadge: $("#roomInviteBadge"), listenersCount: $("#listenersCount"),
   activeRoomGameLabel: $("#activeRoomGameLabel"), roomSettingsToggle: $("#roomSettingsToggle"),
   roomSettingsForm: $("#roomSettingsForm"), roomSettingsHint: $("#roomSettingsHint"),
   settingsRoomName: $("#settingsRoomName"), settingsRoomTopic: $("#settingsRoomTopic"),
@@ -518,6 +518,7 @@ const elements = {
   emojiToggle: $("#emojiToggleButton"), emojiRow: $("#emojiRow"), toolbarChat: $("#toolbarChatButton"),
   roomOwnerProfile: $("#roomOwnerProfileButton"), roomOwnerName: $("#roomOwnerName"),
   roomFollow: $("#roomFollowButton"), roomPrivate: $("#roomPrivateButton"), roomMusic: $("#roomMusicButton"),
+  sideGames: $("#sideGamesButton"), sidePrivate: $("#sidePrivateButton"), sideGift: $("#sideGiftButton"),
   seatMenu: $("#seatMenu"), seatMenuTitle: $("#seatMenuTitle"), seatMove: $("#seatMoveButton"),
   seatLock: $("#seatLockButton"), seatMenuCancel: $("#seatMenuCancel"),
   profileOverlay: $("#profileOverlay"), profileClose: $("#profileCloseButton"), profileAvatar: $("#profileAvatar"),
@@ -1381,7 +1382,7 @@ function renderSeats() {
     const icon = locked
       ? `<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
       : `<svg aria-hidden="true"><use href="#icon-mic"/></svg>`;
-    seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span><span class="seat-role">${locked ? "مقفل" : "فارغ"}</span>`;
+    seat.innerHTML = `<div class="seat-avatar empty-avatar">${icon}</div><span class="seat-number">${num}</span>`;
     seat.addEventListener("click", () => openSeatMenu(num));
     return seat;
   };
@@ -1399,10 +1400,8 @@ function renderSeats() {
     micBadge.title = state === "on" ? "المايك يعمل" : state === "muted" ? "المايك مكتوم" : "المايك مطفي";
     micBadge.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg>`;
     avatar.append(monogram, micBadge);
-    const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
-    const role = document.createElement("span"); role.className = "seat-role";
-    role.textContent = `${num} · ${isRoomOwner(room) ? "صاحب الغرفة" : isRoomSupervisor(room) ? "مشرف" : "متحدث"}`;
-    seat.append(avatar, label, role);
+    const label = document.createElement("span"); label.className = "seat-number"; label.textContent = String(num);
+    seat.append(avatar, label);
     seat.addEventListener("click", () => openProfile(currentUserProfile()));
     return seat;
   };
@@ -1482,6 +1481,9 @@ function renderFollowButton(button, user) {
   const following = isFollowing(user.id);
   button.disabled = self;
   button.setAttribute("aria-pressed", String(following));
+  const followLabel = self ? "غرفتك" : following ? `إلغاء متابعة ${user.name}` : `متابعة ${user.name}`;
+  button.title = followLabel;
+  button.setAttribute("aria-label", followLabel);
   button.innerHTML = `<svg aria-hidden="true"><use href="#icon-follow"/></svg><span>${self ? "غرفتك" : following ? "إلغاء المتابعة" : "متابعة"}</span>`;
 }
 function renderPrivateButton(button, user) {
@@ -1489,6 +1491,7 @@ function renderPrivateButton(button, user) {
   const self = user.id === CURRENT_USER_ID;
   button.disabled = self;
   button.title = self ? "لا يمكنك مراسلة نفسك في الخاص" : `الخاص مع ${user.name}`;
+  button.setAttribute("aria-label", button.title);
   button.innerHTML = `<svg aria-hidden="true"><use href="#icon-private"/></svg><span>الخاص</span>`;
 }
 function renderRoomSocial() {
@@ -1496,8 +1499,17 @@ function renderRoomSocial() {
   if (elements.roomOwnerName) elements.roomOwnerName.textContent = owner.name;
   const avatar = elements.roomOwnerProfile?.querySelector(".room-owner-avatar");
   if (avatar) avatar.textContent = owner.initial;
+  if (elements.roomOwnerProfile) {
+    elements.roomOwnerProfile.title = `بروفيل ${owner.name}`;
+    elements.roomOwnerProfile.setAttribute("aria-label", `فتح بروفيل ${owner.name}`);
+  }
   renderFollowButton(elements.roomFollow, owner);
   renderPrivateButton(elements.roomPrivate, owner);
+  if (elements.sidePrivate) {
+    elements.sidePrivate.disabled = owner.id === CURRENT_USER_ID;
+    elements.sidePrivate.title = elements.roomPrivate?.title || "الخاص";
+    elements.sidePrivate.setAttribute("aria-label", elements.sidePrivate.title);
+  }
   if (profileUser) {
     renderFollowButton(elements.profileFollow, profileUser);
     renderPrivateButton(elements.profilePrivate, profileUser);
@@ -1774,6 +1786,13 @@ function screenVisibility(nextScreen, game) {
   };
 }
 /* screen-state:end */
+function setChatComposer(open, focus = false) {
+  if (!elements.chatForm) return;
+  elements.chatForm.hidden = !open;
+  document.body.classList.toggle("chat-composer-open", Boolean(open && screen === "room"));
+  elements.toolbarChat?.setAttribute("aria-expanded", String(Boolean(open)));
+  if (open && focus) window.setTimeout(() => elements.chatInput?.focus(), 30);
+}
 function applyScreen() {
   const entered = enteredRoomId !== null && enteredRoomId === activeRoom().id;
   if (!entered) { screen = "home"; openGame = null; roomView = "room"; }
@@ -1806,7 +1825,12 @@ function applyScreen() {
   if (elements.enterRoom) elements.enterRoom.hidden = true;
   if (elements.enableMic) elements.enableMic.hidden = screen !== "room";
   if (elements.micPanel) elements.micPanel.hidden = !(screen === "room" && microphone.stream);
-  if (screen !== "room") elements.roomSettingsForm.hidden = true;
+  if (screen !== "room") {
+    elements.roomSettingsForm.hidden = true;
+    if (elements.emojiRow) elements.emojiRow.hidden = true;
+    elements.emojiToggle?.setAttribute("aria-expanded", "false");
+    setChatComposer(false);
+  }
   if (screen !== "game") audio.leaveGame();
 }
 function goToScreen(next, game = null) {
@@ -1839,7 +1863,6 @@ function renderActiveRoom() {
   elements.roomPrivacyBadge.innerHTML = `<svg aria-hidden="true"><use href="#icon-${room.privacy === "private" ? "lock" : "globe"}"/></svg>${room.privacy === "private" ? "غرفة خاصة" : "غرفة عامة"}`;
   elements.roomInviteBadge.textContent = room.privacy === "private" ? room.inviteCode : "دخول مفتوح";
   elements.listenersCount.textContent = "أنت وحدك في الغرفة";
-  elements.chatRoomName.textContent = room.name;
   if (elements.roomIdLabel) elements.roomIdLabel.textContent = `ID: ${room.inviteCode || room.id}`;
   elements.activeRoomGameLabel.textContent = room.name;
   const entered = enteredRoomId === room.id;
@@ -1993,12 +2016,40 @@ elements.shareRoom?.addEventListener("click", async () => {
   catch (_) { window.prompt("بيانات مشاركة الغرفة:", text); }
 });
 elements.toolbarGames?.addEventListener("click", () => { if (screen === "room") goToScreen("games"); });
+elements.sideGames?.addEventListener("click", () => { if (screen === "room") goToScreen("games"); });
+elements.sidePrivate?.addEventListener("click", () => openPrivate(roomOwnerProfile()));
+elements.sideGift?.addEventListener("click", () => elements.giftButton?.click());
 elements.toolbarMenu?.addEventListener("click", () => { elements.roomSettingsToggle.click(); });
-elements.emojiToggle?.addEventListener("click", () => { if (elements.emojiRow) elements.emojiRow.hidden = !elements.emojiRow.hidden; });
-document.querySelectorAll("[data-emoji]").forEach((button) => {
-  button.addEventListener("click", () => { elements.chatInput.value += button.dataset.emoji; elements.chatInput.focus(); });
+elements.emojiToggle?.addEventListener("click", () => {
+  if (!elements.emojiRow) return;
+  const open = elements.emojiRow.hidden;
+  elements.emojiRow.hidden = !open;
+  elements.emojiToggle.setAttribute("aria-expanded", String(open));
+  if (open) setChatComposer(true, false);
 });
-elements.toolbarChat?.addEventListener("click", () => { elements.chatInput.focus(); });
+document.querySelectorAll("[data-emoji]").forEach((button) => {
+  button.addEventListener("click", () => {
+    setChatComposer(true, false);
+    elements.chatInput.value += button.dataset.emoji;
+    elements.chatInput.focus();
+  });
+});
+elements.toolbarChat?.addEventListener("click", () => {
+  const open = Boolean(elements.chatForm?.hidden);
+  setChatComposer(open, open);
+  if (!open && elements.emojiRow) {
+    elements.emojiRow.hidden = true;
+    elements.emojiToggle?.setAttribute("aria-expanded", "false");
+  }
+});
+elements.chatInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    setChatComposer(false);
+    if (elements.emojiRow) elements.emojiRow.hidden = true;
+    elements.emojiToggle?.setAttribute("aria-expanded", "false");
+    elements.toolbarChat?.focus();
+  }
+});
 elements.enableMic?.addEventListener("click", async () => {
   if (screen !== "room" || enteredRoomId !== activeRoom().id) return;
   if (!microphone.stream) { await startMicrophone(); return; }
@@ -2072,7 +2123,7 @@ elements.roomMusicAudio?.addEventListener("error", () => {
 elements.chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = elements.chatInput.value.trim(); if (!text) return;
-  await audio.ensure(); addChat("أنت", text); elements.chatInput.value = ""; audio.play("click");
+  await audio.ensure(); addChat("أنت", text); elements.chatInput.value = ""; audio.play("click"); elements.chatInput.focus();
 });
 elements.raiseHand.addEventListener("click", async () => {
   await audio.ensure(); audio.play("chip");
@@ -2113,6 +2164,9 @@ function setMicButtons(active) {
     elements.enableMic.setAttribute("aria-pressed", String(state === "on"));
     elements.enableMic.classList.toggle("mic-on", state === "on");
     elements.enableMic.classList.toggle("mic-muted", state === "muted");
+    const micLabel = state === "on" ? "كتم الميكروفون" : state === "muted" ? "تشغيل الميكروفون" : "تفعيل الميكروفون";
+    elements.enableMic.title = micLabel;
+    elements.enableMic.setAttribute("aria-label", micLabel);
     elements.enableMic.innerHTML = `<svg aria-hidden="true"><use href="#icon-${state === "on" ? "mic" : "mute"}"/></svg><span>${state === "on" ? "كتم" : state === "muted" ? "تشغيل" : "مايك"}</span>`;
   }
   document.body.classList.toggle("mic-tools-open", Boolean(microphone.stream));
@@ -2244,6 +2298,8 @@ function renderAudioControls() {
   elements.soundToggle.setAttribute("aria-pressed", String(audio.enabled));
   elements.soundIcon.innerHTML = `<svg aria-hidden="true"><use href="#icon-${audio.enabled ? "sound" : "mute"}"/></svg>`;
   elements.soundText.textContent = audio.enabled ? "صوت" : "مكتوم";
+  elements.soundToggle.title = audio.enabled ? "الصوت يعمل" : "الصوت مكتوم";
+  elements.soundToggle.setAttribute("aria-label", audio.enabled ? "إيقاف صوت التطبيق" : "تشغيل صوت التطبيق");
   elements.musicToggle.setAttribute("aria-pressed", String(audio.musicEnabled));
   elements.musicToggle.classList.toggle("is-muted", !audio.musicEnabled);
   elements.musicToggleText.textContent = audio.musicEnabled ? "الموسيقى تعمل" : "الموسيقى مكتومة";
