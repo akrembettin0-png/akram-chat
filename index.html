@@ -37,6 +37,8 @@
         <ellipse cx="17" cy="14" rx="7" ry="3.5" fill="#fff" opacity=".35" transform="rotate(-28 17 14)"/>
       </symbol>
       <symbol id="icon-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+      <symbol id="icon-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v11.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor"/><circle cx="16.5" cy="15.5" r="2.8" fill="currentColor"/></symbol>
+      <symbol id="icon-fx" viewBox="0 0 24 24"><path d="M12 3l1.7 5.1L19 10l-5.3 1.9L12 17l-1.7-5.1L5 10l5.3-1.9Z" fill="currentColor"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" fill="currentColor" opacity=".75"/></symbol>
       <symbol id="icon-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
       <symbol id="icon-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
       <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15" r="1.7" fill="#111827"/></symbol>
@@ -233,7 +235,10 @@
         <div class="scene-decor" aria-hidden="true"><span class="column left"></span><span class="column right"></span><span class="lightning"></span></div>
         <div class="game-title-row">
           <div><span class="game-kicker">OLYMPUS GATE</span><h3>بوابة أوليمبوس</h3><p>شبكة 6×5 • فوز مبعثر • تتابعات ومضاعفات</p></div>
-          <button type="button" class="game-sound-toggle" data-game-sound="olympus" aria-pressed="true" aria-label="كتم صوت أوليمبوس"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
+          <div class="game-audio-controls" role="group" aria-label="صوت أوليمبوس">
+            <button type="button" class="game-sound-toggle" data-game-music="olympus" aria-pressed="true" aria-label="إيقاف موسيقى أوليمبوس"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>الموسيقى تعمل</span></button>
+            <button type="button" class="game-sound-toggle" data-game-sfx="olympus" aria-pressed="true" aria-label="إيقاف مؤثرات أوليمبوس"><svg aria-hidden="true"><use href="#icon-fx"/></svg><span>المؤثرات تعمل</span></button>
+          </div>
           <div class="game-stats">
             <span>لفات مجانية <strong id="olympusFreeSpins">0</strong></span>
             <span>المضاعف <strong id="olympusMultiplier">×1</strong></span>
@@ -248,7 +253,10 @@
         <div class="scene-decor" aria-hidden="true"><span class="neon-orb o1"></span><span class="neon-orb o2"></span><span class="neon-orb o3"></span></div>
         <div class="game-title-row">
           <div><span class="game-kicker">FRUIT PARTY</span><h3>حفلة الفواكه</h3><p>اختر حتى 6 فواكه — الرهان يُحسب لكل فاكهة</p></div>
-          <button type="button" class="game-sound-toggle" data-game-sound="fruitParty" aria-pressed="true" aria-label="كتم صوت حفلة الفواكه"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
+          <div class="game-audio-controls" role="group" aria-label="صوت حفلة الفواكه">
+            <button type="button" class="game-sound-toggle" data-game-music="fruitParty" aria-pressed="true" aria-label="إيقاف موسيقى حفلة الفواكه"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>الموسيقى تعمل</span></button>
+            <button type="button" class="game-sound-toggle" data-game-sfx="fruitParty" aria-pressed="true" aria-label="إيقاف مؤثرات حفلة الفواكه"><svg aria-hidden="true"><use href="#icon-fx"/></svg><span>المؤثرات تعمل</span></button>
+          </div>
           <div class="round-timer"><span>العدّاد</span><strong id="fruitPartyTimer">جاهز</strong></div>
         </div>
         <div id="fruitPartyGrid" class="fruit-party-grid" aria-label="فواكه حفلة الفواكه"></div>
@@ -259,7 +267,10 @@
       <article id="panel-luckyFruit" class="game-panel scene-lucky" data-game-panel="luckyFruit" hidden>
         <div class="game-title-row">
           <div><span class="game-kicker">LUCKY FRUIT</span><h3>فاكهة الحظ</h3><p>جولة سريعة: بطيخ ×2 • برقوق ×2 • 77 ×8</p></div>
-          <button type="button" class="game-sound-toggle" data-game-sound="luckyFruit" aria-pressed="true" aria-label="كتم صوت فاكهة الحظ"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
+          <div class="game-audio-controls" role="group" aria-label="صوت فاكهة الحظ">
+            <button type="button" class="game-sound-toggle" data-game-music="luckyFruit" aria-pressed="true" aria-label="إيقاف موسيقى فاكهة الحظ"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>الموسيقى تعمل</span></button>
+            <button type="button" class="game-sound-toggle" data-game-sfx="luckyFruit" aria-pressed="true" aria-label="إيقاف مؤثرات فاكهة الحظ"><svg aria-hidden="true"><use href="#icon-fx"/></svg><span>المؤثرات تعمل</span></button>
+          </div>
           <div class="game-stats"><span>اختيارك <strong id="luckyChoiceLabel">بطيخ</strong></span></div>
         </div>
         <div class="wheel-wrap">
@@ -284,7 +295,10 @@
       <article id="panel-classic777" class="game-panel scene-777" data-game-panel="classic777" hidden>
         <div class="game-title-row">
           <div><span class="game-kicker">ORIGINAL 777</span><h3>الأصلية 777</h3><p>3 بكرات • 5 خطوط فوز • جاكبوت تصاعدي</p></div>
-          <button type="button" class="game-sound-toggle" data-game-sound="classic777" aria-pressed="true" aria-label="كتم صوت الأصلية 777"><svg aria-hidden="true"><use href="#icon-sound"/></svg><span>صوت اللعبة</span></button>
+          <div class="game-audio-controls" role="group" aria-label="صوت الأصلية 777">
+            <button type="button" class="game-sound-toggle" data-game-music="classic777" aria-pressed="true" aria-label="إيقاف موسيقى الأصلية 777"><svg aria-hidden="true"><use href="#icon-music"/></svg><span>الموسيقى تعمل</span></button>
+            <button type="button" class="game-sound-toggle" data-game-sfx="classic777" aria-pressed="true" aria-label="إيقاف مؤثرات الأصلية 777"><svg aria-hidden="true"><use href="#icon-fx"/></svg><span>المؤثرات تعمل</span></button>
+          </div>
           <div class="jackpot"><span>الجاكبوت</span><strong id="jackpotValue">25,000</strong></div>
         </div>
         <div class="machine-frame classic-frame"><div id="classicReels" class="classic-reels" aria-label="بكرات لعبة 777"></div></div>

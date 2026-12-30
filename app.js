@@ -31,33 +31,41 @@ function weightedPick(items) {
 }
 
 const DREAM_TRACKS = {
+  // أوليمبوس: ري مينور ملحمي، كورال/وتريات واسعة، هارب، طبول عميقة ونحاسيات.
   olympus: {
-    bpm: 92, root: 45, wave: "sawtooth", filter: 1450,
-    chords: [[0,3,7,12],[-4,0,3,7],[-2,2,5,9],[-5,-1,2,7]],
-    melody: [12,null,15,null,19,null,15,12, 10,null,12,null,15,null,10,null, 12,null,15,null,22,null,19,15, 12,null,10,null,7,null,3,null],
-    bass: [0,null,null,0,null,null,7,null,0,null,null,0,null,10,null,7,null],
-    kick: [0,8], snare: [12], hat: [4,12], stab: [0,7,10]
+    bpm: 90, root: 50, wave: "sawtooth", filter: 1650, swing: 0.015, chorusRate: 0.22,
+    chords: [[0,3,7,14],[-4,0,3,10],[-2,2,5,12],[-5,-1,2,10],[0,3,7,15],[3,7,10,14],[5,8,12,17],[-2,2,5,9]],
+    melody: [12,null,15,null,19,null,17,15, 14,null,12,null,10,null,12,null, 15,null,19,null,22,null,19,17, 15,null,14,null,12,null,null,null,
+             12,null,15,null,19,null,22,19, 17,null,15,null,14,null,15,null, 19,null,17,null,15,null,14,12, 10,null,7,null,12,null,null,null],
+    bass: [0,null,null,null,null,null,7,null,0,null,null,null,10,null,7,null],
+    arp: [0,7,12,15,19,15,12,7], kick: [0,8,11], snare: [12], hat: [4,12], stab: [0,10]
   },
+  // حفلة الفواكه: دو ماجور مرح راقٍ، ماريمبا/بيانو لامع، باس متزامن وتصفيق.
   fruitParty: {
-    bpm: 126, root: 48, wave: "triangle", filter: 3200,
-    chords: [[0,4,7,11],[5,9,12,16],[7,11,14,17],[9,12,16,19]],
-    melody: [12,16,19,16,21,19,16,12, 17,21,24,21,19,16,14,16, 19,23,26,23,21,19,16,19, 21,19,16,14,12,null,16,null],
-    bass: [0,null,7,null,12,null,7,null,0,null,7,null,12,14,16,null],
-    kick: [0,4,8,12], snare: [4,12], hat: [2,6,10,14], stab: [3,11]
+    bpm: 124, root: 48, wave: "triangle", filter: 3400, swing: 0.045, chorusRate: 0.42,
+    chords: [[0,4,7,11],[9,12,16,19],[5,9,12,16],[7,11,14,17],[0,4,7,14],[9,12,16,21],[5,9,12,19],[7,11,14,19]],
+    melody: [12,16,19,16,21,19,16,14, 16,19,21,24,21,19,16,14, 17,21,24,21,19,17,16,17, 19,17,16,14,12,14,16,null,
+             12,16,19,21,24,21,19,16, 21,24,26,24,21,19,17,19, 17,21,24,21,19,17,16,14, 16,14,12,14,16,null,19,null],
+    bass: [0,null,7,12,null,7,null,10,0,null,7,12,14,null,16,14],
+    arp: [12,16,19,24,19,16], kick: [0,4,8,12], snare: [4,12], hat: [2,6,10,14,15], stab: [3,11]
   },
+  // فاكهة الحظ: صول مينور مشوّق، نقرات وترية مقطوفة، نبض غير منتظم وصمت محسوب.
   luckyFruit: {
-    bpm: 112, root: 43, wave: "square", filter: 1900,
-    chords: [[0,3,7,10],[0,3,7,10],[-2,2,5,9],[1,5,8,12]],
-    melody: [12,null,null,15,null,14,null,12,null,10,null,12,null,null,7,null, 12,null,null,15,null,19,null,17,null,15,null,14,null,12,null,10,null],
+    bpm: 110, root: 43, wave: "triangle", filter: 2050, swing: 0.025, chorusRate: 0.28,
+    chords: [[0,3,7,10],[0,3,7,14],[-2,2,5,9],[1,5,8,12],[0,3,7,10],[5,8,12,15],[-4,0,3,7],[-2,2,5,10]],
+    melody: [12,null,null,15,null,14,null,12, null,10,null,12,null,null,7,null, 12,null,null,15,null,19,null,17, null,15,null,14,null,12,null,10,null,
+             12,null,15,null,17,null,15,14, 12,null,null,10,null,12,null,7, 15,null,null,14,null,12,null,10, 7,null,10,null,12,null,null,null],
     bass: [0,null,null,10,null,null,0,null,12,null,null,10,null,7,null,5,null],
-    kick: [0,3,8,11], snare: [6,14], hat: [2,5,10,13], stab: [6,14]
+    arp: [12,15,19,15], kick: [0,3,8,11], snare: [6,14], hat: [2,5,10,13], stab: [6,14]
   },
+  // 777: سي بيمول جاز/كازينو فخم، سوينغ، باس ماشٍ، نحاسيات وريد هات.
   classic777: {
-    bpm: 104, root: 46, wave: "triangle", filter: 2600,
-    chords: [[0,4,7,10],[2,5,9,12],[5,9,12,15],[7,11,14,17]],
-    melody: [12,null,16,19,null,22,19,16, 14,null,17,21,null,19,17,14, 17,null,21,24,null,26,24,21, 19,16,14,12,null,10,null,12,null],
+    bpm: 102, root: 46, wave: "triangle", filter: 2850, swing: 0.11, chorusRate: 0.34,
+    chords: [[0,4,7,11],[2,5,9,12],[5,9,12,16],[7,11,14,17],[4,7,11,14],[9,12,16,19],[2,5,9,14],[7,11,14,21]],
+    melody: [12,null,16,19,null,22,19,16, 14,null,17,21,null,19,17,14, 17,null,21,24,null,26,24,21, 19,16,14,12,null,14,16,null,
+             12,null,16,19,22,null,21,19, 17,null,21,24,26,null,24,21, 22,null,19,17,16,null,17,19, 21,19,16,14,12,null,null,null],
     bass: [0,null,4,null,7,null,11,null,12,null,11,null,7,null,4,null],
-    kick: [0,7,8,14], snare: [4,11,12], hat: [0,2,4,6,8,10,12,14], stab: [0,4,8,12]
+    arp: [12,16,19,23,19,16], kick: [0,7,8], snare: [4,12], hat: [0,2,4,6,8,10,12,14], stab: [0,7,10]
   }
 };
 
@@ -69,7 +77,8 @@ class DreamAudioEngine {
     this.reverb = null; this.delay = null; this.noiseBuffer = null;
     this.enabled = true; this.musicEnabled = true; this.sfxEnabled = true;
     this.volume = 0.72; this.musicVolume = 0.55;
-    this.gameMuted = { olympus:false, fruitParty:false, luckyFruit:false, classic777:false };
+    this.gameMusicMuted = { olympus:false, fruitParty:false, luckyFruit:false, classic777:false };
+    this.gameSfxMuted = { olympus:false, fruitParty:false, luckyFruit:false, classic777:false };
     this.currentGame = "olympus"; this.currentTrack = "olympus";
     this.intensity = 0.28; this.baseIntensity = 0.28; this.intensityTimer = null;
     this.ducked = false; this.schedulerTimer = null; this.nextStepTime = 0; this.stepIndex = 0;
@@ -83,18 +92,24 @@ class DreamAudioEngine {
         this.sfxEnabled = saved.sfxEnabled !== false;
         this.volume = Math.max(0, Math.min(1, Number(saved.volume ?? this.volume)));
         this.musicVolume = Math.max(0, Math.min(1, Number(saved.musicVolume ?? this.musicVolume)));
-        if (saved.gameMuted) Object.keys(this.gameMuted).forEach((k)=>{ this.gameMuted[k] = Boolean(saved.gameMuted[k]); });
+        Object.keys(this.gameMusicMuted).forEach((k)=>{
+          const legacy = saved.gameMuted ? Boolean(saved.gameMuted[k]) : false;
+          this.gameMusicMuted[k] = saved.gameMusicMuted ? Boolean(saved.gameMusicMuted[k]) : legacy;
+          this.gameSfxMuted[k] = saved.gameSfxMuted ? Boolean(saved.gameSfxMuted[k]) : legacy;
+        });
       }
     } catch (_) {}
   }
   saveSettings() {
     try { window.localStorage.setItem("dream-audio-settings-v2", JSON.stringify({
       enabled:this.enabled, musicEnabled:this.musicEnabled, sfxEnabled:this.sfxEnabled,
-      volume:this.volume, musicVolume:this.musicVolume, gameMuted:this.gameMuted
+      volume:this.volume, musicVolume:this.musicVolume, gameMusicMuted:this.gameMusicMuted, gameSfxMuted:this.gameSfxMuted
     })); } catch (_) {}
   }
   setStatus(text) { if (this.statusElement) this.statusElement.textContent = text; }
-  isGameMuted(game = this.currentGame) { return Boolean(this.gameMuted[game]); }
+  isGameMusicMuted(game = this.currentGame) { return Boolean(this.gameMusicMuted[game]); }
+  isGameSfxMuted(game = this.currentGame) { return Boolean(this.gameSfxMuted[game]); }
+  isGameMuted(game = this.currentGame) { return this.isGameMusicMuted(game) && this.isGameSfxMuted(game); }
   async ensure() {
     if (this.failed) return false;
     try {
@@ -167,10 +182,9 @@ class DreamAudioEngine {
   applyGain(immediate=false) {
     if (!this.context || !this.masterGain) return;
     const now = this.context.currentTime;
-    const muted = this.isGameMuted();
     const master = this.enabled ? 0.92 : 0;
-    const music = (this.musicEnabled && !muted) ? this.musicVolume * 0.42 * (this.ducked ? 0.32 : 1) * this.crossfade : 0;
-    const sfx = (this.sfxEnabled && !muted) ? this.volume * 0.82 : 0;
+    const music = (this.musicEnabled && !this.isGameMusicMuted(this.currentTrack)) ? this.musicVolume * 0.44 * (this.ducked ? 0.32 : 1) * this.crossfade : 0;
+    const sfx = (this.sfxEnabled && !this.isGameSfxMuted()) ? this.volume * 0.82 : 0;
     [[this.masterGain,master],[this.musicGain,music],[this.gameGain,sfx]].forEach(([node,value])=>{
       if (immediate) node.gain.setValueAtTime(value, now);
       else { node.gain.cancelScheduledValues(now); node.gain.setTargetAtTime(value, now, 0.035); }
@@ -186,11 +200,17 @@ class DreamAudioEngine {
   setSfxEnabled(enabled) { this.sfxEnabled=Boolean(enabled); if(!enabled) this.stopLongVoices(); this.saveSettings(); this.applyGain(); }
   setVolume(value) { this.volume=Math.max(0,Math.min(1,Number(value)||0)); this.saveSettings(); this.applyGain(); }
   setMusicVolume(value) { this.musicVolume=Math.max(0,Math.min(1,Number(value)||0)); this.saveSettings(); this.applyGain(); }
-  setGameMuted(game, muted) {
-    if (!(game in this.gameMuted)) return;
-    this.gameMuted[game]=Boolean(muted); this.saveSettings();
-    if (game===this.currentGame) { if(muted) this.stopLongVoices(); this.applyGain(); if(!muted) this.startMusic(); }
+  setGameMusicMuted(game, muted) {
+    if (!(game in this.gameMusicMuted)) return;
+    this.gameMusicMuted[game]=Boolean(muted); this.saveSettings();
+    if (game===this.currentTrack || game===this.currentGame) { this.applyGain(); if(!muted) this.startMusic(); }
   }
+  setGameSfxMuted(game, muted) {
+    if (!(game in this.gameSfxMuted)) return;
+    this.gameSfxMuted[game]=Boolean(muted); this.saveSettings();
+    if (game===this.currentGame) { if(muted) this.stopLongVoices(); this.applyGain(); }
+  }
+  setGameMuted(game, muted) { this.setGameMusicMuted(game,muted); this.setGameSfxMuted(game,muted); }
   setDucked(ducked) { this.ducked=Boolean(ducked); this.applyGain(); }
   setIntensity(value, holdMs=0) {
     this.intensity=Math.max(0,Math.min(1,Number(value)||0)); this.applyGain();
@@ -204,6 +224,8 @@ class DreamAudioEngine {
     this.crossfade=0.12; this.applyGain();
     window.setTimeout(()=>{ this.currentTrack=game; this.stepIndex=0;
       if(this.context) this.nextStepTime=Math.max(this.nextStepTime,this.context.currentTime+0.05);
+      if(this.delay) this.delay.delayTime.setTargetAtTime(60/DREAM_TRACKS[game].bpm*0.75,this.context.currentTime,0.08);
+      if(this.chorusLfo) this.chorusLfo.frequency.setTargetAtTime(DREAM_TRACKS[game].chorusRate,this.context.currentTime,0.1);
       this.crossfade=1; this.applyGain(); this.startMusic();
     }, 180);
   }
@@ -212,41 +234,55 @@ class DreamAudioEngine {
     this.musicWasPlaying=true;
     this.nextStepTime=Math.max(this.nextStepTime, this.context.currentTime+0.06);
     const tick=()=>this.scheduleAhead();
-    tick(); this.schedulerTimer=window.setInterval(tick,25);
+    tick(); this.schedulerTimer=window.setInterval(tick,40);
   }
   stopScheduler() { if(this.schedulerTimer) window.clearInterval(this.schedulerTimer); this.schedulerTimer=null; }
   scheduleAhead() {
     if (!this.context || this.context.state!=="running") return;
     const track=DREAM_TRACKS[this.currentTrack], stepDur=60/track.bpm/4;
-    while (this.nextStepTime < this.context.currentTime+0.14) {
-      if (this.enabled && this.musicEnabled && !this.isGameMuted()) this.scheduleStep(this.stepIndex,this.nextStepTime,track);
-      this.nextStepTime+=stepDur; this.stepIndex=(this.stepIndex+1)%64;
+    let guard=0;
+    while (this.nextStepTime < this.context.currentTime+0.18 && guard<12) {
+      if (this.enabled && this.musicEnabled && !this.isGameMusicMuted(this.currentTrack)) {
+        const swing=(this.stepIndex%2===1)?stepDur*track.swing:0;
+        this.scheduleStep(this.stepIndex,this.nextStepTime+swing,track);
+      }
+      this.nextStepTime+=stepDur; this.stepIndex=(this.stepIndex+1)%128; guard+=1;
     }
+    if (this.nextStepTime < this.context.currentTime) this.nextStepTime=this.context.currentTime+0.05;
   }
   midi(m) { return 440*Math.pow(2,(m-69)/12); }
   scheduleStep(step,time,track) {
     const bar=Math.floor(step/16)%track.chords.length, s=step%16, chord=track.chords[bar], root=track.root;
-    const inten=this.intensity;
+    const inten=this.intensity, beat=60/track.bpm;
     if (s===0) {
-      chord.forEach((offset,i)=>this.musicNote(root+12+offset,time,60/track.bpm*4,track.wave,0.018+inten*0.02,0.28, i*7-10));
-      if (this.currentTrack==="olympus" || this.currentTrack==="fruitParty")
-        chord.forEach((offset,i)=>this.musicNote(root+24+offset,time+i*0.055,0.55,"sine",0.035,0.004));
+      // وسادة هارمونية ممتدة بفويسينغ واسع + جذر عميق، بدل أكورد قصير رخيص.
+      chord.forEach((offset,i)=>this.musicNote(root+offset+(i>1?12:0),time,beat*4.05,track.wave,0.016+inten*0.017,0.42,i*6-9,"pad"));
+      this.musicNote(root-12+chord[0],time,beat*3.6,"sine",0.045+inten*0.03,0.08,0,"sub");
+    }
+    // أربيجيو/هارب خفيف في أول كل بار، خطوة واحدة في كل مرة.
+    if (inten>0.24 && s%4===0) {
+      const arpNote=track.arp[(s/4)%track.arp.length];
+      this.musicNote(root+12+chord[0]+arpNote,time,0.34,"sine",0.012+inten*0.016,0.004,(s-8)*2,"pluck");
     }
     const bass=track.bass[s];
-    if (bass!==null && bass!==undefined) this.musicNote(root-12+bass,time,0.24,this.currentTrack==="luckyFruit"?"sawtooth":"triangle",0.075+inten*0.05,0.006);
-    const melody=track.melody[step%32];
-    if (melody!==null && melody!==undefined && (inten>0.16 || s%2===0)) {
-      const type=this.currentTrack==="fruitParty"?"sine":this.currentTrack==="luckyFruit"?"square":this.currentTrack==="classic777"?"triangle":"sawtooth";
-      this.musicNote(root+24+melody,time,this.currentTrack==="olympus"?0.42:0.24,type,0.028+inten*0.045,0.008);
-      if (inten>0.62 && s%4===2) this.musicNote(root+31+melody,time+0.03,0.2,"sine",0.018,0.004);
+    if (bass!==null && bass!==undefined) {
+      const bassWave=this.currentTrack==="classic777"?"triangle":this.currentTrack==="luckyFruit"?"triangle":"sine";
+      this.musicNote(root-12+chord[0]+bass,time,this.currentTrack==="classic777"?beat*0.92:0.3,bassWave,0.062+inten*0.04,0.007,0,"bass");
     }
-    if (inten>0.2 && track.kick.includes(s)) this.drum("kick",time,0.16+inten*0.13);
-    if (inten>0.34 && track.snare.includes(s)) this.drum(this.currentTrack==="fruitParty"?"clap":"snare",time,0.07+inten*0.07);
-    if (inten>0.42 && track.hat.includes(s)) this.drum("hat",time,0.025+inten*0.035);
-    if (inten>0.58 && track.stab.includes(s)) chord.slice(0,3).forEach((offset)=>this.musicNote(root+12+offset,time,0.22,"sawtooth",0.026,0.012));
+    const melody=track.melody[step%64];
+    if (melody!==null && melody!==undefined && (inten>0.14 || s%2===0)) {
+      const leadType=this.currentTrack==="olympus"?"sawtooth":this.currentTrack==="luckyFruit"?"triangle":"triangle";
+      this.musicNote(root+12+melody,time,this.currentTrack==="olympus"?0.52:0.3,leadType,0.026+inten*0.04,0.01,0,"lead");
+      // خط مقابل فقط في ذروة الحماس وعلى ضربات مختارة، حتى لا تتكدس الأصوات.
+      if (inten>0.72 && s%8===4) this.musicNote(root+19+melody,time+0.02,0.24,"sine",0.013,0.005,6,"pluck");
+    }
+    if (inten>0.18 && track.kick.includes(s)) this.drum("kick",time,0.14+inten*0.12);
+    if (inten>0.32 && track.snare.includes(s)) this.drum(this.currentTrack==="fruitParty"?"clap":"snare",time,0.06+inten*0.065);
+    if (inten>0.4 && track.hat.includes(s)) this.drum("hat",time,(s%4===2?0.032:0.02)+inten*0.028);
+    if (inten>0.62 && track.stab.includes(s)) chord.slice(1,4).forEach((offset,i)=>this.musicNote(root+12+offset,time+i*0.012,0.26,"sawtooth",0.02,0.014,i*5-5,"brass"));
   }
-  musicNote(midi,time,duration,type,volume,attack=0.01,detune=0) {
-    if (!this.context || this.musicVoices.size>=56) return;
+  musicNote(midi,time,duration,type,volume,attack=0.01,detune=0,role="lead") {
+    if (!this.context || this.musicVoices.size>=44) return;
     try {
       const gain=this.context.createGain(), filter=this.context.createBiquadFilter();
       const baseFilter=this.currentTrack==="luckyFruit"?2100:this.currentTrack==="olympus"?2800:3800;
@@ -259,11 +295,20 @@ class DreamAudioEngine {
       gain.gain.exponentialRampToValueAtTime(Math.max(0.0002,volume),time+attack);
       gain.gain.setTargetAtTime(volume*0.72,time+attack,Math.max(0.03,duration*0.18));
       gain.gain.setTargetAtTime(0.0001,time+Math.max(attack,duration*0.72),Math.max(0.025,duration*0.12));
-      filter.connect(gain); gain.connect(this.musicBus);
-      const layers = this.currentTrack==="olympus" ? [[1,type,1,0],[2,"triangle",0.24,4],[0.5,"sine",0.34,-3]]
-        : this.currentTrack==="fruitParty" ? [[1,"sine",1,0],[2,"triangle",0.2,3],[3,"sine",0.07,-2]]
-        : this.currentTrack==="luckyFruit" ? [[1,"square",0.72,0],[1.5,"triangle",0.28,2],[2,"sine",0.16,-3]]
-        : [[1,"triangle",1,0],[2,"sine",0.3,2],[4,"sine",0.06,-2]];
+      filter.connect(gain);
+      if (this.context.createStereoPanner) {
+        const pan=this.context.createStereoPanner(); pan.pan.value=Math.max(-0.42,Math.min(0.42,detune/28));
+        gain.connect(pan); pan.connect(this.musicBus);
+      } else gain.connect(this.musicBus);
+      const layers = role==="pad" ? [[1,type,0.72,-7],[1,type,0.58,7],[2,"sine",0.16,0]]
+        : role==="sub" ? [[1,"sine",1,0]]
+        : role==="bass" ? [[1,type,0.9,0],[2,"sine",0.28,0],[3,"triangle",0.07,0]]
+        : role==="pluck" ? [[1,"sine",0.9,0],[2,"triangle",0.34,2],[3.01,"sine",0.1,-2]]
+        : role==="brass" ? [[1,"sawtooth",0.62,-4],[1,"sawtooth",0.52,5],[2,"triangle",0.2,0]]
+        : this.currentTrack==="olympus" ? [[1,"sawtooth",0.72,0],[2,"triangle",0.22,4],[0.5,"sine",0.3,-3]]
+        : this.currentTrack==="fruitParty" ? [[1,"triangle",0.9,0],[2,"sine",0.34,3],[3,"sine",0.08,-2]]
+        : this.currentTrack==="luckyFruit" ? [[1,"triangle",0.92,0],[1.5,"sine",0.24,2],[2,"sine",0.18,-3]]
+        : [[1,"triangle",0.9,0],[2,"sine",0.36,2],[4,"sine",0.07,-2]];
       const oscs=[];
       layers.forEach(([mult,wave,level,det])=>{
         const osc=this.context.createOscillator(), lg=this.context.createGain();
@@ -354,8 +399,8 @@ class DreamAudioEngine {
     }catch(_){}
   }
   async play(kind, game=this.currentGame) {
-    if(!this.enabled||!this.sfxEnabled||this.isGameMuted(game))return;
-    const ready=await this.ensure(); if(!ready||this.isGameMuted(game))return;
+    if(!this.enabled||!this.sfxEnabled||this.isGameSfxMuted(game))return;
+    const ready=await this.ensure(); if(!ready||this.isGameSfxMuted(game))return;
     const palettes={
       olympus:{wave:"sawtooth",base:392,filter:2600}, fruitParty:{wave:"sine",base:659,filter:5200},
       luckyFruit:{wave:"square",base:440,filter:2100}, classic777:{wave:"triangle",base:523,filter:4200}
@@ -1276,12 +1321,17 @@ function renderAudioControls() {
   elements.sfxToggleText.textContent = audio.sfxEnabled ? "المؤثرات تعمل" : "المؤثرات مكتومة";
   elements.volume.value = String(Math.round(audio.volume*100));
   elements.musicVolume.value = String(Math.round(audio.musicVolume*100));
-  document.querySelectorAll("[data-game-sound]").forEach((button)=>{
-    const muted=audio.isGameMuted(button.dataset.gameSound);
-    button.setAttribute("aria-pressed", String(!muted));
-    button.classList.toggle("is-muted", muted);
-    button.innerHTML=`<svg aria-hidden="true"><use href="#icon-${muted?"mute":"sound"}"/></svg><span>${muted?"صوت اللعبة مكتوم":"صوت اللعبة يعمل"}</span>`;
-    button.setAttribute("aria-label", muted?"تشغيل صوت هذه اللعبة":"كتم صوت هذه اللعبة");
+  document.querySelectorAll("[data-game-music]").forEach((button)=>{
+    const muted=audio.isGameMusicMuted(button.dataset.gameMusic);
+    button.setAttribute("aria-pressed", String(!muted)); button.classList.toggle("is-muted", muted);
+    button.innerHTML=`<svg aria-hidden="true"><use href="#icon-${muted?"mute":"music"}"/></svg><span>${muted?"الموسيقى متوقفة":"الموسيقى تعمل"}</span>`;
+    button.setAttribute("aria-label", muted?"تشغيل موسيقى هذه اللعبة":"إيقاف موسيقى هذه اللعبة");
+  });
+  document.querySelectorAll("[data-game-sfx]").forEach((button)=>{
+    const muted=audio.isGameSfxMuted(button.dataset.gameSfx);
+    button.setAttribute("aria-pressed", String(!muted)); button.classList.toggle("is-muted", muted);
+    button.innerHTML=`<svg aria-hidden="true"><use href="#icon-${muted?"mute":"fx"}"/></svg><span>${muted?"المؤثرات متوقفة":"المؤثرات تعمل"}</span>`;
+    button.setAttribute("aria-label", muted?"تشغيل مؤثرات التحريك والفوز في هذه اللعبة":"إيقاف مؤثرات التحريك والفوز في هذه اللعبة");
   });
 }
 elements.soundToggle.addEventListener("click", async () => {
@@ -1296,13 +1346,22 @@ elements.sfxToggle.addEventListener("click", async () => {
   audio.setSfxEnabled(!audio.sfxEnabled); renderAudioControls();
   if (audio.sfxEnabled) { await audio.ensure(); audio.play("chip"); }
 });
-document.querySelectorAll("[data-game-sound]").forEach((button)=>{
+document.querySelectorAll("[data-game-music]").forEach((button)=>{
   button.addEventListener("click", async (event)=>{
     event.stopPropagation();
-    const game=button.dataset.gameSound, muted=!audio.isGameMuted(game);
-    audio.setGameMuted(game,muted); renderAudioControls();
-    if(!muted){ await audio.ensure(); audio.play("chip",game); showToast("تم تشغيل صوت هذه اللعبة"); }
-    else showToast("تم كتم موسيقى ومؤثرات هذه اللعبة فقط");
+    const game=button.dataset.gameMusic, muted=!audio.isGameMusicMuted(game);
+    audio.setGameMusicMuted(game,muted); renderAudioControls();
+    if(!muted){ await audio.ensure(); showToast("تم تشغيل موسيقى هذه اللعبة"); }
+    else showToast("تم إيقاف موسيقى هذه اللعبة فقط");
+  });
+});
+document.querySelectorAll("[data-game-sfx]").forEach((button)=>{
+  button.addEventListener("click", async (event)=>{
+    event.stopPropagation();
+    const game=button.dataset.gameSfx, muted=!audio.isGameSfxMuted(game);
+    audio.setGameSfxMuted(game,muted); renderAudioControls();
+    if(!muted){ await audio.ensure(); audio.play("chip",game); showToast("تم تشغيل مؤثرات هذه اللعبة"); }
+    else showToast("تم إيقاف مؤثرات التحريك والفوز في هذه اللعبة فقط");
   });
 });
 elements.volume.addEventListener("input", async () => {

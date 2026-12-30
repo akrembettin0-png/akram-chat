@@ -91,4 +91,4 @@ akram-chat/
 - الموسيقى لا تبدأ قبل أول تفاعل، وتنخفض عند اختبار الميكروفون، وتتوقف عند إخفاء الصفحة.
 - لكل لعبة زر كتم مستقل يحفظ اختياره ولا يؤثر في الغرفة أو الألعاب الأخرى، إضافة إلى تحكم عام بالموسيقى والمؤثرات ومستوياتهما.
 - التحريك يشمل سقوطاً وانفجاراً وتتابعات، ضوء فواكه متباطئاً، عجلة بمؤشر نابض، بكرات تتوقف تباعاً، عملات وعدّاد ربح، مع احترام تقليل الحركة.
-- Win effects use one reusable canvas per panel (max 60 particles), staged sparks/coins, reused game-grid DOM, predecoded symbols, and transform/opacity-only hot-path animation to avoid win-frame stutter.
+- Win effects use one reusable canvas per panel (max 60 particles), staged sparks/coins, reused game-grid DOM, predecoded symbols, and transform/opacity-only hot-path animation to avoid win-frame stutter.- Each game has separate saved music and motion/win-SFX toggles. Music uses distinct 8-bar arrangements per game (epic Olympus, bright Fruit Party, suspenseful Lucky Fruit, swinging 777) with bounded WebAudio scheduling so it does not block animation frames.

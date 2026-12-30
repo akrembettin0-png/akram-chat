@@ -738,3 +738,8 @@ h3{font-size:1.12rem}
  .olympus-cell.win,.olympus-cell.win .symbol-art,.reel-cell.win .symbol-art,.game-panel.jackpot-glow::before{animation:none!important}
  .win-banner{transition:none}
 }
+
+/* Independent per-game music / motion-SFX controls */
+.game-audio-controls{position:relative;z-index:3;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.game-audio-controls .game-sound-toggle{padding:8px 11px;font-size:.82rem}
+@media (max-width:640px){.game-audio-controls{order:3;width:100%;justify-content:flex-start}.game-audio-controls .game-sound-toggle{flex:1 1 150px;justify-content:center}}
