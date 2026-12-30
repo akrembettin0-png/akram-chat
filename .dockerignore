@@ -1,0 +1,10 @@
+# أسرار وبيانات محلية لا تدخل الصورة أبداً
+.env
+.env.*
+!.env.example
+.git
+server/data/
+*.sqlite
+*.sqlite-*
+node_modules/
+npm-debug.log*

@@ -1,0 +1,134 @@
+# Dream — تشغيل محلي/خادم واحد بـ Docker Compose.
+#
+# الافتراضي (بدون profiles): خدمة app فقط، وهي الخادم الحالي
+# (Node + SQLite في volume). هذا يكفي للتجربة والتشغيل الصغير،
+# وليس إعداد إنتاج موسّعاً — انظر docs/deployment.md و
+# docs/production-checklist.md قبل أي نشر عام.
+#
+# خدمات اختيارية لا تعمل إلا بطلب صريح، والتطبيق لا يتصل بها اليوم
+# (عدا LiveKit عبر متغيرات البيئة عند تهيئتها):
+#   docker compose --profile postgres up -d   # تحضير لترحيل مستقبلي فقط
+#   docker compose --profile livekit  up -d   # SFU مستضاف ذاتياً
+#   docker compose --profile turn     up -d   # coturn مستضاف ذاتياً
+#
+# الأسرار تأتي من ملف .env بجانب هذا الملف (غير مرفوع إلى Git،
+# ومستبعد من صورة app). انظر .env.example.
+
+services:
+  app:
+    build: .
+    image: dream-app:local
+    restart: unless-stopped
+    env_file:
+      # اختياري: بدونه تعمل القيم الافتراضية أدناه (بدون LiveKit).
+      - path: .env
+        required: false
+    environment:
+      PORT: "8000"
+      # خارج جذر الويب وداخل volume دائم. لا تغيّره إلى مسار داخل /app
+      # إلا داخل server/data/ حتى لا تصبح القاعدة قابلة للتنزيل.
+      DREAM_DB_PATH: /data/dream.sqlite
+      DREAM_ALLOW_DEV_GRANTS: "${DREAM_ALLOW_DEV_GRANTS:-0}"
+      LIVEKIT_URL: "${LIVEKIT_URL:-}"
+      LIVEKIT_API_KEY: "${LIVEKIT_API_KEY:-}"
+      LIVEKIT_API_SECRET: "${LIVEKIT_API_SECRET:-}"
+    ports:
+      # مربوط بـ localhost فقط: النشر العام يكون عبر Reverse Proxy
+      # بـ HTTPS على نفس الخادم (انظر docs/deployment.md). إن كنت
+      # تعرف ما تفعل وتحتاج وصولاً مباشراً، غيّره إلى "8000:8000".
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - dream-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # نسخة واحدة فقط: SQLite واتصالات SSE وحالة rate-limit في ذاكرة
+    # العملية، فلا توسّع أفقياً قبل PostgreSQL + وسيط أحداث مشترك.
+
+  # ---------------------------------------------------------------------
+  # PostgreSQL — للتحضير والترحيل المستقبلي فقط.
+  # التطبيق الحالي لا يقرأ DATABASE_URL ولا يتصل بهذه الخدمة؛ تشغيلها
+  # لا يحوّل Dream إلى PostgreSQL. الترحيل خطوة كود موثقة في
+  # docs/deployment.md. غيّر POSTGRES_PASSWORD في .env قبل التشغيل.
+  # ---------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-dream}"
+      POSTGRES_USER: "${POSTGRES_USER:-dream}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-change-me-before-use}"
+    ports:
+      # localhost فقط لأدوات الترحيل/الفحص؛ لا تنشره على الإنترنت.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dream-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---------------------------------------------------------------------
+  # LiveKit — SFU للصوت الجماعي، مستضاف ذاتياً (اختياري).
+  # البديل الأسهل: LiveKit Cloud وضبط LIVEKIT_* في .env فقط.
+  # للاستضافة الذاتية: املأ LIVEKIT_API_KEY/SECRET في .env بنفس القيم
+  # هنا وفي app، واجعل LIVEKIT_URL عنوان wss عاماً يصل إليه المتصفح
+  # (عادة عبر Reverse Proxy على نطاق فرعي مثل livekit.example.com).
+  # المنافذ: 7880 HTTP/WebSocket، 7881 TCP للوسائط، 7882 UDP للوسائط.
+  # خلف NAT قد تحتاج --node-ip بعنوان الخادم العام (انظر الوثائق).
+  # TURN المدمج في LiveKit يحتاج ملف إعداد ونطاقاً وشهادة TLS، وهو
+  # غير مهيأ هنا؛ استخدم خدمة coturn أدناه أو TURN الخاص بـ Cloud.
+  # ثبّت وسم صورة محدداً بدل latest قبل الاعتماد عليه إنتاجياً.
+  # ---------------------------------------------------------------------
+  livekit:
+    image: livekit/livekit-server:latest
+    profiles: ["livekit"]
+    restart: unless-stopped
+    command: --bind 0.0.0.0
+    environment:
+      # الصيغة "key: secret" ويجب أن تطابق LIVEKIT_API_KEY/SECRET في app.
+      # فارغة افتراضياً عمداً: الخدمة تفشل بوضوح حتى تملأها في .env.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+  # ---------------------------------------------------------------------
+  # coturn — خادم TURN مستضاف ذاتياً (اختياري).
+  # يحتاج TURN_REALM وTURN_USERNAME وTURN_CREDENTIAL في .env، وفتح
+  # المنافذ في الجدار الناري: 3478 UDP/TCP ومدى relay ‏49152-65535 UDP.
+  # network_mode: host لأن TURN يفتح منافذ relay كثيرة؛ يعمل على Linux.
+  # خلف NAT أضف --external-ip=<العنوان العام> إلى command (أو املأ
+  # TURN_EXTERNAL_IP وعدّل الأمر). TLS على 5349 يحتاج شهادة ونطاقاً
+  # وإعداداً إضافياً غير مضمّن هنا.
+  # ملاحظة: التطبيق لا يمرر بيانات TURN للعميل بعد؛ الربط خطوة لاحقة،
+  # أو تُهيأ بيانات TURN داخل إعداد LiveKit نفسه.
+  # ثبّت وسم صورة محدداً بدل latest قبل الاعتماد عليه إنتاجياً.
+  # ---------------------------------------------------------------------
+  coturn:
+    image: coturn/coturn:latest
+    profiles: ["turn"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --listening-port=3478
+      - --min-port=49152
+      - --max-port=65535
+      - --realm=${TURN_REALM:-}
+      - --lt-cred-mech
+      - --user=${TURN_USERNAME:-}:${TURN_CREDENTIAL:-}
+      - --fingerprint
+      - --no-multicast-peers
+
+volumes:
+  dream-data:
+  dream-postgres:

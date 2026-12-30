@@ -114,6 +114,23 @@ function openDatabase(dbPath) {
   CREATE INDEX IF NOT EXISTS idx_members_present ON room_members(room_id,present);
   CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id,created_at);
   CREATE INDEX IF NOT EXISTS idx_audit_room ON audit_logs(room_id,created_at);
+  CREATE TABLE IF NOT EXISTS private_messages(
+    id TEXT PRIMARY KEY,
+    sender_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    recipient_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT,
+    CHECK(sender_id<>recipient_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_private_pair ON private_messages(sender_id,recipient_id,created_at);
+  CREATE INDEX IF NOT EXISTS idx_private_recipient ON private_messages(recipient_id,read_at,created_at);
+  CREATE TABLE IF NOT EXISTS reports(
+    id TEXT PRIMARY KEY, room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL,
+    reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    target_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','reviewed','dismissed')),
+    created_at TEXT NOT NULL, reviewed_at TEXT, reviewed_by TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_reports_room ON reports(room_id,status,created_at);
   `);
   const gift = db.prepare("INSERT OR IGNORE INTO gifts(id,name,price,asset_url) VALUES(?,?,?,?)");
   gift.run("star-princess", "أميرة النجوم", 100, "");

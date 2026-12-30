@@ -3035,6 +3035,47 @@ window.addEventListener("pagehide", () => { saveStateNow();
   }
 });
 
+
+/* Minimal bridge for the real-server client. Local mode remains intact;
+   server mode reuses the full-screen room and games screens without mixing data. */
+window.DreamLocal = {
+  toast: showToast,
+  showHome() {
+    if (microphone.stream) stopMicrophone(false);
+    enteredRoomId = null; micToolsRevealed = false; openGame = null; roomView = "room"; screen = "home";
+    elements.roomSettingsForm.hidden = true; closeSeatMenu(); closeProfile(); closePrivate(); closeMusicPlayer();
+    audio.leaveGame(); renderActiveRoom();
+  },
+  enterRoomShell(roomName) {
+    enteredRoomId = activeRoom().id; micToolsRevealed = true; roomView = "room"; screen = "room"; openGame = null;
+    renderActiveRoom();
+    if (roomName) elements.activeRoomGameLabel.textContent = roomName;
+  },
+  openGames(roomName) {
+    enteredRoomId = activeRoom().id; micToolsRevealed = true;
+    if (roomName) elements.activeRoomGameLabel.textContent = roomName;
+    goToScreen("games"); renderWallet();
+  },
+  closeGamesToRoom(roomName) {
+    enteredRoomId = activeRoom().id; micToolsRevealed = true;
+    goToScreen("room");
+    if (roomName) elements.activeRoomGameLabel.textContent = roomName;
+  },
+  renderLocalWallet: renderWallet,
+  localBalance() { return state.balance; },
+  stopLocalMicrophone() { if (microphone.stream) stopMicrophone(false); },
+  async giftEffect() {
+    await audio.ensure();
+    elements.giftOverlay.hidden = false; elements.giftOverlay.setAttribute("aria-hidden", "false");
+    elements.giftOverlay.classList.add("gift-celebrating");
+    burstParticles(elements.giftOverlay, 16); coinRain(elements.giftOverlay, 8);
+    audio.setIntensity(0.92, 4200); audio.play("gift");
+    await motionWait(3850);
+    elements.giftOverlay.classList.remove("gift-celebrating");
+    elements.giftOverlay.hidden = true; elements.giftOverlay.setAttribute("aria-hidden", "true");
+  }
+};
+
 /* ---------- البداية ---------- */
 const giftPhoto = document.querySelector("#giftPhoto");
 if (giftPhoto && window.DREAM_ART) giftPhoto.src = window.DREAM_ART.olympus;

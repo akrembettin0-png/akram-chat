@@ -49,7 +49,13 @@ function createApp(options = {}) {
   function sendToUser(userId, event, data) {
     for (const res of clients.get(userId) || []) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   }
+  function expirePresence(roomId = null) {
+    const cutoff = new Date(Date.now() - 120000).toISOString();
+    if (roomId) run("UPDATE room_members SET present=0,mic_state='off' WHERE room_id=? AND present=1 AND last_seen_at<?", roomId, cutoff);
+    else run("UPDATE room_members SET present=0,mic_state='off' WHERE present=1 AND last_seen_at<?", cutoff);
+  }
   function presentMembers(roomId) {
+    expirePresence(roomId);
     return all(`SELECT m.*,u.display_name,u.avatar_url FROM room_members m JOIN users u ON u.id=m.user_id
       WHERE m.room_id=? AND m.present=1 ORDER BY m.joined_at`, roomId);
   }
@@ -119,7 +125,21 @@ function createApp(options = {}) {
     const requests = roleOf(room, userId) === "member" ? [] : all(`SELECT r.*,u.display_name,u.avatar_url FROM mic_requests r
       JOIN users u ON u.id=r.user_id WHERE r.room_id=? AND r.status='pending' ORDER BY r.created_at`, room.id)
       .map((r) => ({ id: r.id, userId: r.user_id, displayName: r.display_name, avatarUrl: r.avatar_url, createdAt: r.created_at }));
-    return { room: roomView(room, userId), members, seats, micRequests: requests };
+    const myMember = members.find((m) => m.userId === userId) || null;
+    const mySeat = seats.find((seat) => seat.userId === userId)?.seatNo || null;
+    const myRequestRow = one("SELECT id,created_at FROM mic_requests WHERE room_id=? AND user_id=? AND status='pending'", room.id, userId);
+    const manager = roleOf(room, userId) !== "member";
+    const supervisors = all(`SELECT r.user_id,u.display_name,u.avatar_url FROM room_roles r JOIN users u ON u.id=r.user_id
+      WHERE r.room_id=? ORDER BY u.display_name`, room.id).map((r) => ({ userId: r.user_id, displayName: r.display_name, avatarUrl: r.avatar_url }));
+    const bans = manager ? all(`SELECT b.user_id,u.display_name,b.reason,b.created_at FROM room_bans b JOIN users u ON u.id=b.user_id
+      WHERE b.room_id=? ORDER BY b.created_at DESC`, room.id).map((b) => ({ userId: b.user_id, displayName: b.display_name, reason: b.reason, createdAt: b.created_at })) : [];
+    const seatBans = manager ? all(`SELECT b.user_id,u.display_name,b.reason,b.created_at FROM seat_bans b JOIN users u ON u.id=b.user_id
+      WHERE b.room_id=? ORDER BY b.created_at DESC`, room.id).map((b) => ({ userId: b.user_id, displayName: b.display_name, reason: b.reason, createdAt: b.created_at })) : [];
+    return { room: roomView(room, userId), members, seats, micRequests: requests, supervisors, bans, seatBans,
+      me: { userId, role: roleOf(room, userId), seatNo: mySeat, micState: myMember?.micState || "off",
+        adminMuted: Boolean(myMember?.adminMuted), seatBanned: Boolean(one("SELECT 1 x FROM seat_bans WHERE room_id=? AND user_id=?", room.id, userId)),
+        micRequest: myRequestRow ? { id: myRequestRow.id, createdAt: myRequestRow.created_at } : null,
+        followingOwner: room.owner_id !== userId && Boolean(one("SELECT 1 x FROM follows WHERE follower_id=? AND followed_id=?", userId, room.owner_id)) } };
   }
   function emitRoomState(roomId) {
     const room = getRoom(roomId);
@@ -153,11 +173,20 @@ function createApp(options = {}) {
     return balance;
   }
 
+  function iceServers() {
+    const servers = [];
+    const stun = clean(process.env.DREAM_STUN_URLS || "stun:stun.l.google.com:19302", 1000).split(",").map((x) => x.trim()).filter(Boolean);
+    if (stun.length) servers.push({ urls: stun });
+    const turn = clean(process.env.DREAM_TURN_URLS || "", 1000).split(",").map((x) => x.trim()).filter(Boolean);
+    if (turn.length && process.env.DREAM_TURN_USERNAME && process.env.DREAM_TURN_CREDENTIAL)
+      servers.push({ urls: turn, username: process.env.DREAM_TURN_USERNAME, credential: process.env.DREAM_TURN_CREDENTIAL });
+    return servers;
+  }
   async function handleApi(req, res, url, body) {
     const parts = url.pathname.split("/").filter(Boolean); // api,...
     const method = req.method;
     const send = (status, data) => { res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(data)); };
-    if (url.pathname === "/api/health") return send(200, { ok: true, service: "dream-server", database: "sqlite", realtime: "sse", voice: livekitConfigured() ? "livekit-token-ready" : "sfu-not-configured" });
+    if (url.pathname === "/api/health") return send(200, { ok: true, service: "dream-server", database: "sqlite", realtime: "sse", voice: livekitConfigured() ? "livekit-token-ready" : "webrtc-mesh", turnConfigured: Boolean(process.env.DREAM_TURN_URLS && process.env.DREAM_TURN_USERNAME && process.env.DREAM_TURN_CREDENTIAL) });
     if (url.pathname === "/api/auth/register" && method === "POST") {
       const email = clean(body.email, 160).toLowerCase(), password = String(body.password || ""), name = clean(body.displayName, 60);
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 8 || !name) fail(400, "invalid_input", "البريد وكلمة سر 8 أحرف على الأقل والاسم مطلوبة");
@@ -197,9 +226,9 @@ function createApp(options = {}) {
       run("UPDATE users SET display_name=?,avatar_url=?,bio=?,updated_at=? WHERE id=?", name, avatar, bio, now(), user.id);
       return send(200, { user: publicUser(one("SELECT * FROM users WHERE id=?", user.id)) });
     }
-    if (parts[1] === "users" && parts[2] && method === "GET") {
+    if (parts[1] === "users" && parts[2] && !parts[3] && method === "GET") {
       const target = one("SELECT * FROM users WHERE id=?", parts[2]); if (!target) fail(404, "user_not_found", "المستخدم غير موجود");
-      return send(200, { user: publicUser(target), following: Boolean(one("SELECT 1 x FROM follows WHERE follower_id=? AND followed_id=?", user.id, target.id)) });
+      return send(200, { user: { ...publicUser(target), followers: one("SELECT COUNT(*) c FROM follows WHERE followed_id=?", target.id).c, followingCount: one("SELECT COUNT(*) c FROM follows WHERE follower_id=?", target.id).c }, following: Boolean(one("SELECT 1 x FROM follows WHERE follower_id=? AND followed_id=?", user.id, target.id)) });
     }
     if (parts[1] === "users" && parts[3] === "follow" && (method === "POST" || method === "DELETE")) {
       const target = one("SELECT * FROM users WHERE id=?", parts[2]); if (!target) fail(404, "user_not_found", "المستخدم غير موجود");
@@ -207,6 +236,33 @@ function createApp(options = {}) {
       if (method === "POST") { run("INSERT OR IGNORE INTO follows VALUES(?,?,?)", user.id, target.id, now()); notify(target.id, "follow", "متابع جديد", `${user.display_name} بدأ بمتابعتك`); }
       else run("DELETE FROM follows WHERE follower_id=? AND followed_id=?", user.id, target.id);
       return send(200, { following: method === "POST" });
+    }
+    if (url.pathname === "/api/voice-config" && method === "GET") {
+      return send(200, { mode: livekitConfigured() ? "livekit" : "webrtc-mesh", livekitConfigured: livekitConfigured(),
+        iceServers: iceServers(), turnConfigured: iceServers().some((server) => JSON.stringify(server.urls).includes("turn:")) });
+    }
+    if (parts[1] === "users" && parts[3] === "messages" && (method === "GET" || method === "POST")) {
+      const target = one("SELECT * FROM users WHERE id=?", parts[2]);
+      if (!target) fail(404, "user_not_found", "المستخدم غير موجود");
+      if (target.id === user.id) fail(400, "self_message", "لا يمكنك مراسلة نفسك");
+      if (method === "GET") {
+        run("UPDATE private_messages SET read_at=? WHERE sender_id=? AND recipient_id=? AND read_at IS NULL", now(), target.id, user.id);
+        const rows = all(`SELECT * FROM private_messages
+          WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?)
+          ORDER BY created_at DESC LIMIT 100`, user.id, target.id, target.id, user.id).reverse();
+        return send(200, { user: publicUser(target), messages: rows.map((m) => ({
+          id: m.id, senderId: m.sender_id, recipientId: m.recipient_id, body: m.body, createdAt: m.created_at, readAt: m.read_at })) });
+      }
+      const text = clean(body.body, 1000);
+      if (!text) fail(400, "empty_message", "الرسالة فارغة");
+      checkRate(`private:${user.id}:${target.id}`, 30, 60000);
+      const recent = one("SELECT body,created_at FROM private_messages WHERE sender_id=? AND recipient_id=? ORDER BY created_at DESC LIMIT 1", user.id, target.id);
+      if (recent && recent.body === text && Date.now() - Date.parse(recent.created_at) < 5000) fail(429, "duplicate_message", "لا تكرر الرسالة نفسها بسرعة");
+      const message = { id: id("dm"), senderId: user.id, recipientId: target.id, body: text, createdAt: now(), readAt: null };
+      run("INSERT INTO private_messages VALUES(?,?,?,?,?,?)", message.id, user.id, target.id, text, message.createdAt, null);
+      sendToUser(target.id, "private_message", { message, sender: { id: user.id, displayName: user.display_name, avatarUrl: user.avatar_url } });
+      notify(target.id, "private_message", "رسالة خاصة جديدة", user.display_name, { userId: user.id });
+      return send(201, { message });
     }
     if (url.pathname === "/api/wallet" && method === "GET") {
       return send(200, { balance: one("SELECT balance FROM wallets WHERE user_id=?", user.id)?.balance || 0,
@@ -237,6 +293,7 @@ function createApp(options = {}) {
       return;
     }
     if (url.pathname === "/api/rooms" && method === "GET") {
+      expirePresence();
       const rooms = all("SELECT * FROM rooms ORDER BY created_at DESC LIMIT 200").map((r) => roomView(r, user.id));
       return send(200, { rooms });
     }
@@ -261,6 +318,16 @@ function createApp(options = {}) {
     const room = getRoom(parts[2]);
     const action = parts[3] || "";
     if (!action && method === "GET") { requirePresent(room.id, user.id); return send(200, roomState(room, user.id)); }
+    if (!action && method === "DELETE") {
+      if (room.owner_id !== user.id) fail(403, "owner_only", "حذف الغرفة للمالك فقط");
+      const members = presentMembers(room.id).map((m) => m.user_id);
+      transaction(db, () => {
+        audit(room.id, user.id, "room.delete", room.id, { name: room.name });
+        run("DELETE FROM rooms WHERE id=?", room.id);
+      });
+      for (const memberId of members) sendToUser(memberId, "room_deleted", { roomId: room.id });
+      return send(200, { ok: true });
+    }
     if (!action && method === "PATCH") {
       if (room.owner_id !== user.id) fail(403, "owner_only", "تعديل الغرفة للمالك فقط");
       const name = clean(body.name ?? room.name, 80), privacy = body.privacy === "private" ? "private" : body.privacy === "public" ? "public" : room.privacy;
@@ -272,8 +339,18 @@ function createApp(options = {}) {
         passwordHash = hashPassword(String(body.password));
       }
       if (privacy === "private" && !passwordHash) fail(400, "password_required", "الغرفة الخاصة تحتاج كلمة سر");
-      run("UPDATE rooms SET name=?,description=?,image_url=?,background_url=?,privacy=?,password_hash=?,updated_at=? WHERE id=?",
-        name, clean(body.description ?? room.description, 500), imageUrl, backgroundUrl, privacy, passwordHash, now(), room.id);
+      const requestedSeats = body.seatCount === undefined ? room.seat_count : Math.min(20, Math.max(1, Math.floor(Number(body.seatCount) || room.seat_count)));
+      transaction(db, () => {
+        if (requestedSeats > room.seat_count) {
+          for (let seat = room.seat_count + 1; seat <= requestedSeats; seat++) run("INSERT OR IGNORE INTO seats(room_id,seat_no) VALUES(?,?)", room.id, seat);
+        } else if (requestedSeats < room.seat_count) {
+          const occupied = one("SELECT COUNT(*) c FROM seats WHERE room_id=? AND seat_no>? AND user_id IS NOT NULL", room.id, requestedSeats).c;
+          if (occupied) fail(409, "seats_occupied", "لا يمكن تقليل المقاعد وبعضها مشغول");
+          run("DELETE FROM seats WHERE room_id=? AND seat_no>?", room.id, requestedSeats);
+        }
+        run("UPDATE rooms SET name=?,description=?,image_url=?,background_url=?,privacy=?,password_hash=?,seat_count=?,updated_at=? WHERE id=?",
+          name, clean(body.description ?? room.description, 500), imageUrl, backgroundUrl, privacy, passwordHash, requestedSeats, now(), room.id);
+      });
       audit(room.id, user.id, "room.update", room.id, { privacy }); emitRoomState(room.id);
       return send(200, { room: roomView(getRoom(room.id), user.id) });
     }
@@ -297,6 +374,30 @@ function createApp(options = {}) {
       });
       systemMessage(room.id, `غادر ${user.display_name} الغرفة`); emitRoomState(room.id);
       return send(200, { ok: true });
+    }
+    if (action === "heartbeat" && method === "POST") {
+      requirePresent(room.id, user.id);
+      run("UPDATE room_members SET last_seen_at=? WHERE room_id=? AND user_id=?", now(), room.id, user.id);
+      return send(200, roomState(getRoom(room.id), user.id));
+    }
+    if (action === "move-user" && method === "POST") {
+      requirePresent(room.id, user.id);
+      const targetId = clean(body.userId, 100), seatNo = Math.floor(Number(body.seatNo));
+      if (!one("SELECT 1 x FROM room_members WHERE room_id=? AND user_id=? AND present=1", room.id, targetId)) fail(404, "target_not_present", "المستخدم غير حاضر");
+      assertCanModerate(room, user.id, targetId);
+      const seat = one("SELECT * FROM seats WHERE room_id=? AND seat_no=?", room.id, seatNo);
+      if (!seat) fail(404, "seat_not_found", "المقعد غير موجود");
+      if (seat.locked) fail(409, "seat_locked", "المقعد مقفل");
+      if (seat.user_id && seat.user_id !== targetId) fail(409, "seat_taken", "المقعد مشغول");
+      if (one("SELECT 1 x FROM seat_bans WHERE room_id=? AND user_id=?", room.id, targetId)) fail(403, "seat_banned", "المستخدم ممنوع من المقاعد");
+      transaction(db, () => {
+        run("UPDATE seats SET user_id=NULL WHERE room_id=? AND user_id=?", room.id, targetId);
+        const changed = run("UPDATE seats SET user_id=? WHERE room_id=? AND seat_no=? AND locked=0 AND (user_id IS NULL OR user_id=?)", targetId, room.id, seatNo, targetId);
+        if (!changed.changes) fail(409, "seat_taken", "المقعد لم يعد متاحاً");
+        audit(room.id, user.id, "seat.move_user", targetId, { seatNo });
+      });
+      notify(targetId, "seat_moved", "تم نقلك إلى مقعد آخر", room.name, { roomId: room.id, seatNo });
+      emitRoomState(room.id); return send(200, roomState(getRoom(room.id), user.id));
     }
     if (action === "close" || action === "reopen") {
       if (method !== "POST") fail(405, "method", "طريقة غير مدعومة");
@@ -486,7 +587,7 @@ function createApp(options = {}) {
         systemMessage(room.id, `أرسل ${user.display_name} هدية ${gift.name}`);
         broadcastRoom(room.id, "gift", { gift, senderId: user.id, recipients, transactionId: result.tx.id });
       }
-      return send(result.duplicate ? 200 : 201, { transaction: result.tx, balance: result.balance ?? one("SELECT balance FROM wallets WHERE user_id=?", user.id).balance, duplicate: result.duplicate });
+      return send(result.duplicate ? 200 : 201, { transaction: result.tx, gift, recipients, balance: result.balance ?? one("SELECT balance FROM wallets WHERE user_id=?", user.id).balance, duplicate: result.duplicate });
     }
     if (action === "signal" && method === "POST") {
       const toUserId = clean(body.toUserId, 100), type = clean(body.type, 40);
@@ -500,16 +601,45 @@ function createApp(options = {}) {
       if (!livekitConfigured()) fail(501, "sfu_not_configured", "خدمة الصوت SFU غير مهيأة: يلزم LiveKit أو بديل ومفاتيح حقيقية واستضافة");
       const seated = one("SELECT 1 x FROM seats WHERE room_id=? AND user_id=?", room.id, user.id);
       const member = requirePresent(room.id, user.id);
-      return send(200, { provider: "livekit", url: process.env.LIVEKIT_URL, token: livekitToken(room, user, Boolean(seated) && !member.admin_muted) });
+      return send(200, { provider: "livekit", url: process.env.LIVEKIT_URL, canPublish: Boolean(seated) && !member.admin_muted, token: livekitToken(room, user, Boolean(seated) && !member.admin_muted) });
     }
     if (action === "audit" && method === "GET") {
       requireManager(room, user.id);
-      return send(200, { audit: all("SELECT * FROM audit_logs WHERE room_id=? ORDER BY created_at DESC LIMIT 200", room.id) });
+      const auditRows = all(`SELECT a.*,actor.display_name actor_name,target.display_name target_name FROM audit_logs a
+        LEFT JOIN users actor ON actor.id=a.actor_id LEFT JOIN users target ON target.id=a.target_id
+        WHERE a.room_id=? ORDER BY a.created_at DESC LIMIT 200`, room.id).map((a) => ({
+          id: a.id, action: a.action, actorId: a.actor_id, actorName: a.actor_name, targetId: a.target_id,
+          targetName: a.target_name, details: JSON.parse(a.details_json || "{}"), createdAt: a.created_at }));
+      return send(200, { audit: auditRows });
     }
-    if (action === "reports" && method === "POST") {
-      // Reports are audit-backed in phase 1; a dedicated review queue is phase 4.
-      audit(room.id, user.id, "report.create", clean(body.targetUserId, 100) || room.id, { reason: clean(body.reason, 500) });
-      return send(201, { ok: true });
+    if (action === "reports" && method === "POST" && !parts[4]) {
+      const reason = clean(body.reason, 500), targetUserId = clean(body.targetUserId, 100) || null;
+      if (!reason) fail(400, "reason_required", "سبب الإبلاغ مطلوب");
+      if (targetUserId && !one("SELECT 1 x FROM users WHERE id=?", targetUserId)) fail(404, "user_not_found", "المستخدم المُبلّغ عنه غير موجود");
+      checkRate(`report:${room.id}:${user.id}`, 5, 3600e3);
+      const reportId = id("report");
+      run("INSERT INTO reports(id,room_id,reporter_id,target_user_id,reason,created_at) VALUES(?,?,?,?,?,?)", reportId, room.id, user.id, targetUserId, reason, now());
+      audit(room.id, user.id, "report.create", targetUserId || room.id, { reportId, reason });
+      for (const m of presentMembers(room.id)) if (roleOf(room, m.user_id) !== "member")
+        notify(m.user_id, "report", "بلاغ جديد في الغرفة", reason, { roomId: room.id, reportId });
+      return send(201, { ok: true, reportId });
+    }
+    if (action === "reports" && method === "GET") {
+      requireManager(room, user.id);
+      const reports = all(`SELECT r.*,reporter.display_name reporter_name,target.display_name target_name FROM reports r
+        JOIN users reporter ON reporter.id=r.reporter_id LEFT JOIN users target ON target.id=r.target_user_id
+        WHERE r.room_id=? ORDER BY r.created_at DESC LIMIT 200`, room.id).map((r) => ({
+          id: r.id, reporterId: r.reporter_id, reporterName: r.reporter_name, targetUserId: r.target_user_id,
+          targetName: r.target_name, reason: r.reason, status: r.status, createdAt: r.created_at, reviewedAt: r.reviewed_at }));
+      return send(200, { reports });
+    }
+    if (action === "reports" && parts[4] && parts[5] === "review" && method === "POST") {
+      requireManager(room, user.id);
+      const status = body.status === "dismissed" ? "dismissed" : "reviewed";
+      const changed = run("UPDATE reports SET status=?,reviewed_at=?,reviewed_by=? WHERE id=? AND room_id=?", status, now(), user.id, parts[4], room.id);
+      if (!changed.changes) fail(404, "report_not_found", "البلاغ غير موجود");
+      audit(room.id, user.id, "report.review", null, { reportId: parts[4], status });
+      return send(200, { ok: true, status });
     }
     fail(404, "not_found", "المسار غير موجود");
   }
@@ -539,7 +669,10 @@ function createApp(options = {}) {
       }
       const requested = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
       const file = path.resolve(ROOT, `.${requested}`);
-      if (!file.startsWith(ROOT) || file.includes(`${path.sep}server${path.sep}`) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      const relative = path.relative(ROOT, file);
+      const publicFiles = new Set(["index.html", "styles.css", "app.js", "assets.js", "server-client.js"]);
+      const publicAsset = relative.startsWith(`assets${path.sep}`) && [".webp", ".png", ".jpg", ".jpeg", ".svg"].includes(path.extname(file).toLowerCase());
+      if (!file.startsWith(ROOT) || (!publicFiles.has(relative) && !publicAsset) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); return res.end("Not found");
       }
       res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" });

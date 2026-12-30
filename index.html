@@ -68,6 +68,7 @@
         <span class="wallet-copy"><small>الرصيد</small><strong id="balanceValue">10,000</strong></span>
         <button id="dailyCoinsButton" type="button" title="عملات تجريبية" aria-label="إضافة عملات تجريبية"><svg aria-hidden="true"><use href="#icon-plus"/></svg></button>
       </div>
+      <button id="serverModeButton" class="server-account-button" type="button" hidden>وضع السيرفر</button>
       <button id="serverAccountButton" class="server-account-button" type="button">حساب السيرفر</button>
     </header>
 
@@ -115,6 +116,9 @@
             </select>
           </label>
           <label id="newRoomPasswordWrap" hidden>كلمة السر<input id="newRoomPassword" maxlength="32" autocomplete="new-password" placeholder="اختر كلمة سر"></label>
+          <label data-server-field hidden>عدد المقاعد<input id="newRoomSeatCount" type="number" min="1" max="20" value="10"></label>
+          <label data-server-field hidden>رابط صورة الغرفة<input id="newRoomImageUrl" type="url" maxlength="500" placeholder="https://..."></label>
+          <label data-server-field hidden>رابط خلفية الغرفة<input id="newRoomBackgroundUrl" type="url" maxlength="500" placeholder="https://..."></label>
         </div>
         <div class="form-actions">
           <button class="lux-button" type="submit">إنشاء والدخول</button>
@@ -124,7 +128,7 @@
       </form>
 
       <div id="roomsGrid" class="rooms-grid" role="tabpanel" aria-label="غرف القسم المختار" aria-live="polite"></div>
-      <p class="sync-note" hidden>المزامنة الحقيقية بين المستخدمين تحتاج خادماً لاحقاً؛ هنا منطق الغرف والخصوصية والدردشة يعمل محلياً للتجربة.</p>
+      <p id="roomsSyncNote" class="sync-note" hidden>المزامنة الحقيقية بين المستخدمين تحتاج خادماً لاحقاً؛ هنا منطق الغرف والخصوصية والدردشة يعمل محلياً للتجربة.</p>
     </section>
 
     <section id="room" class="room glass" hidden aria-labelledby="roomTitle">
@@ -217,12 +221,16 @@
             <select id="settingsRoomPrivacy"><option value="public">عامة</option><option value="private">خاصة</option></select>
           </label>
           <label>كلمة السر<input id="settingsRoomPassword" maxlength="32" autocomplete="new-password" placeholder="للغرفة الخاصة"></label>
+          <label data-server-field hidden>عدد المقاعد<input id="settingsRoomSeatCount" type="number" min="1" max="20" value="10"></label>
+          <label data-server-field hidden>رابط صورة الغرفة<input id="settingsRoomImageUrl" type="url" maxlength="500" placeholder="https://..."></label>
+          <label data-server-field hidden>رابط خلفية الغرفة<input id="settingsRoomBackgroundUrl" type="url" maxlength="500" placeholder="https://..."></label>
         </div>
         <div class="form-actions wrap">
           <button class="lux-button" type="submit">حفظ الإعدادات</button>
           <button id="copyInviteButton" class="ghost-button" type="button">نسخ رمز الدعوة</button>
           <button id="regenerateInviteButton" class="ghost-button" type="button">رمز جديد</button>
           <button id="deleteRoomButton" class="danger-button" type="button">حذف غرفتي</button>
+          <span id="serverRoomAdminActions" class="server-room-admin-actions" hidden></span>
         </div>
       </form>
 
@@ -269,7 +277,7 @@
         <div id="chatMessages" class="chat-messages" aria-live="polite" aria-label="دردشة الغرفة"></div>
         <form id="chatForm" class="chat-form" hidden>
           <label class="sr-only" for="chatInput">اكتب رسالة في الغرفة</label>
-          <input id="chatInput" maxlength="140" autocomplete="off" placeholder="اكتب رسالة...">
+          <input id="chatInput" maxlength="1000" autocomplete="off" placeholder="اكتب رسالة...">
           <button type="submit" title="إرسال" aria-label="إرسال الرسالة"><svg aria-hidden="true"><use href="#icon-send"/></svg><span>إرسال</span></button>
         </form>
       </div>
@@ -490,10 +498,21 @@
           <button id="serverLogoutButton" type="button" hidden>تسجيل الخروج</button>
         </div>
       </form>
-      <p class="server-account-note">هذا الحساب حقيقي على سيرفر Dream عند تشغيله. غرف الواجهة الحالية ما تزال محلية حتى اكتمال ربط شاشات الغرف بالسيرفر.</p>
+      <div id="serverProfileFields" class="server-account-form" hidden>
+        <label>رابط الصورة الشخصية<input id="serverAvatarUrl" type="url" maxlength="500" placeholder="https://..."></label>
+        <label>نبذة<input id="serverBio" maxlength="300" placeholder="نبذة قصيرة"></label>
+        <div class="server-account-actions"><button id="serverProfileSaveButton" type="button">حفظ البروفيل</button></div>
+      </div>
+      <p class="server-account-note">عند فتح Dream من السيرفر يعمل وضع السيرفر الحقيقي: حسابات وغرف ومقاعد ودردشة وهدايا وصوت WebRTC. فتح الملف منفرداً يبقي الوضع المحلي والألعاب.</p>
     </section>
   </div>
 
+  <div id="serverPanelOverlay" class="dream-overlay" hidden>
+    <section class="dream-sheet server-panel-sheet" role="dialog" aria-modal="true" aria-labelledby="serverPanelTitle">
+      <div class="sheet-head"><div><h2 id="serverPanelTitle">Dream</h2><p id="serverPanelSubtitle"></p></div><button id="serverPanelClose" class="sheet-close" type="button" aria-label="إغلاق">×</button></div>
+      <div id="serverPanelBody" class="server-panel-body"></div>
+    </section>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="assets.js" defer></script>
   <script src="app.js" defer></script>

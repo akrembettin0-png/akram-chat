@@ -68,6 +68,50 @@ async function main() {
     controller.abort();
     // Voice token honestly unavailable without SFU keys.
     r = await call(`/api/rooms/${roomId}/voice-token`, { method: "POST", token: owner.token, body: {} }); assert.equal(r.status, 501);
+
+    // Private messages: persisted, authorized pair only, read marking.
+    r = await call(`/api/users/${guest.user.id}/messages`, { method: "POST", token: owner.token, body: { body: "خاص حقيقي" } });
+    assert.equal(r.status, 201);
+    r = await call(`/api/users/${owner.user.id}/messages`, { token: guest.token });
+    assert.equal(r.status, 200); assert.equal(r.data.messages.at(-1).body, "خاص حقيقي"); assert.ok(r.data.messages.at(-1).readAt);
+    r = await call(`/api/users/${owner.user.id}/messages`, { method: "POST", token: owner.token, body: { body: "لنفسي" } });
+    assert.equal(r.status, 400);
+    // Reports: member creates, manager lists/reviews, member cannot list.
+    r = await call(`/api/rooms/${roomId}/reports`, { method: "POST", token: guest.token, body: { targetUserId: other.user.id, reason: "إزعاج" } });
+    assert.equal(r.status, 201); const reportId = r.data.reportId;
+    r = await call(`/api/rooms/${roomId}/reports`, { token: guest.token }); assert.equal(r.status, 403);
+    r = await call(`/api/rooms/${roomId}/reports`, { token: mod.token });
+    assert.equal(r.status, 200); assert.equal(r.data.reports[0].id, reportId);
+    r = await call(`/api/rooms/${roomId}/reports/${reportId}/review`, { method: "POST", token: mod.token, body: { status: "reviewed" } });
+    assert.equal(r.status, 200);
+    // Heartbeat restores/keeps presence and seat; admin move respects hierarchy.
+    r = await call(`/api/rooms/${roomId}/seats/2/sit`, { method: "POST", token: guest.token, body: {} }); assert.equal(r.status, 200);
+    r = await call(`/api/rooms/${roomId}/heartbeat`, { method: "POST", token: guest.token, body: {} });
+    assert.equal(r.status, 200); assert.equal(r.data.me.seatNo, 2);
+    r = await call(`/api/rooms/${roomId}/move-user`, { method: "POST", token: mod.token, body: { userId: guest.user.id, seatNo: 3 } });
+    assert.equal(r.status, 200); assert.equal(r.data.seats.find((x) => x.userId === guest.user.id).seatNo, 3);
+    r = await call(`/api/rooms/${roomId}/move-user`, { method: "POST", token: mod.token, body: { userId: owner.user.id, seatNo: 2 } });
+    assert.equal(r.status, 403);
+    // Seat-count edit adds real seats and refuses shrinking below occupied seat.
+    r = await call(`/api/rooms/${roomId}`, { method: "PATCH", token: owner.token, body: { seatCount: 5 } });
+    assert.equal(r.status, 200); assert.equal(r.data.room.seatCount, 5);
+    r = await call(`/api/rooms/${roomId}`, { method: "PATCH", token: owner.token, body: { seatCount: 2 } });
+    assert.equal(r.status, 409);
+    // Voice config exposes mesh + configured STUN without inventing TURN.
+    process.env.DREAM_STUN_URLS = "stun:example.org:3478";
+    r = await call("/api/voice-config", { token: owner.token });
+    assert.equal(r.status, 200); assert.equal(r.data.mode, "webrtc-mesh");
+    assert.deepEqual(r.data.iceServers[0].urls, ["stun:example.org:3478"]);
+    assert.equal(r.data.turnConfigured, false);
+    delete process.env.DREAM_STUN_URLS;
+    // Static whitelist: client served, env/server files not downloadable.
+    let staticRes = await fetch(`${base}/server-client.js`); assert.equal(staticRes.status, 200);
+    staticRes = await fetch(`${base}/.env.example`); assert.equal(staticRes.status, 404);
+    staticRes = await fetch(`${base}/server/app.js`); assert.equal(staticRes.status, 404);
+    // Audit API is manager-only and named.
+    r = await call(`/api/rooms/${roomId}/audit`, { token: guest.token }); assert.equal(r.status, 403);
+    r = await call(`/api/rooms/${roomId}/audit`, { token: mod.token });
+    assert.equal(r.status, 200); assert.ok(r.data.audit.some((a) => a.action === "report.review" && a.actorName === "mod"));
     const auditCount = db.prepare("SELECT COUNT(*) c FROM audit_logs WHERE room_id=?").get(roomId).c;
     assert.ok(auditCount >= 8);
     console.log("Dream server multi-user tests passed");
