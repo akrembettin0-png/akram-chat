@@ -257,13 +257,25 @@ const elements = {
 };
 
 
-/* ---------- رموز SVG أصلية مفصلة ---------- */
+/* ---------- رموز أصلية غنية مولّدة لـ Dream ---------- */
 let svgUid = 0;
+function symbolArt(kind, extraClass = "") {
+  const src = window.DREAM_SYMBOLS && window.DREAM_SYMBOLS[kind];
+  if (!src) return "";
+  return `<img class="symbol-art ${extraClass}" src="${src}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
+}
+function gameSymbol(kind) {
+  if (["seven","bell","diamond","coin"].includes(kind)) return classicSvg(kind);
+  if (["orange","lemon","grape","apple","strawberry","mango","watermelon","cherry","plum"].includes(kind)) return fruitSvg(kind);
+  return olympusSvg(kind);
+}
 function svgDefs(id, stops) {
   return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${stops.map(([o,c])=>`<stop offset="${o}" stop-color="${c}"/>`).join("")}</linearGradient>
   <radialGradient id="${id}g" cx=".34" cy=".24" r=".82"><stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset=".42" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient></defs>`;
 }
 function fruitSvg(kind) {
+  const art = symbolArt(kind, "fruit-art");
+  if (art) return art;
   const id = `fruit${++svgUid}`;
   const palettes = {
     orange:["#fff0b3","#ff9f2e","#d95f06","#7c2d12"], lemon:["#fffbd1","#ffe45c","#eab308","#854d0e"],
@@ -304,6 +316,8 @@ function fruitSvg(kind) {
   return `<svg class="symbol-svg" viewBox="0 0 120 120" aria-hidden="true">${svgDefs(id,[[0,c[0]],[.38,c[1]],[.72,c[2]],[1,c[3]]])}<defs>${leafDef}</defs>${kind==="watermelon"?"":leaf}${body}<ellipse cx="60" cy="108" rx="34" ry="6" fill="#000" opacity=".18"/></svg>`;
 }
 function olympusSvg(kind) {
+  const art = symbolArt(kind, "olympus-art");
+  if (art) return art;
   const id = `oly${++svgUid}`;
   const gold = [[0,"#fff7c2"],[.3,"#f6c453"],[.58,"#b97a16"],[.8,"#ffe28a"],[1,"#8a5410"]];
   const violet = [[0,"#e9e2ff"],[.38,"#9d7bff"],[.72,"#5b21b6"],[1,"#1e1245"]];
@@ -333,6 +347,8 @@ function olympusSvg(kind) {
   return `<svg class="symbol-svg" viewBox="0 0 120 120" aria-hidden="true">${defs}${body}</svg>`;
 }
 function classicSvg(kind) {
+  const art = symbolArt(kind, "classic-art");
+  if (art) return art;
   if (kind === "seven") return `<span class="seven-symbol" aria-hidden="true">7</span>`;
   if (["cherry","lemon","grape","orange"].includes(kind)) return fruitSvg(kind);
   const id = `classic${++svgUid}`;
@@ -939,7 +955,9 @@ const olympusSymbols = [
   { id: "vase", icon: "vase", weight: 14, pays: [1.5, 2, 12] },
   { id: "trident", icon: "trident", weight: 16, pays: [1, 1.5, 10] },
   { id: "moon", icon: "moon", weight: 18, pays: [0.8, 1.2, 8] },
-  { id: "star", icon: "star", weight: 20, pays: [0.5, 1, 5] }
+  { id: "star", icon: "star", weight: 20, pays: [0.5, 1, 5] },
+  { id: "ring", icon: "ring", weight: 7, pays: [3, 12, 30] },
+  { id: "hourglass", icon: "hourglass", weight: 9, pays: [2.2, 7, 20] }
 ];
 const olympusById = Object.fromEntries(olympusSymbols.map((symbol) => [symbol.id, symbol]));
 
@@ -966,7 +984,7 @@ function renderOlympus(grid, winningIndexes = new Set()) {
   grid.forEach((cell, index) => {
     const div = document.createElement("div");
     div.className = `olympus-cell${cell.type === "scatter" ? " scatter" : ""}${cell.type === "orb" ? " orb" : ""}${winningIndexes.has(index) ? " win" : ""}`;
-    div.innerHTML = cell.type === "orb" ? `<span class="orb-value">${cell.icon}</span>` : olympusSvg(cell.icon);
+    div.innerHTML = cell.type === "orb" ? `${symbolArt("orb", "orb-art")}<span class="orb-value">${cell.icon}</span>` : olympusSvg(cell.icon);
     div.setAttribute("aria-label", cell.type === "orb" ? `مضاعف ${cell.value}` : cell.id);
     elements.olympusGrid.append(div);
   });
@@ -1323,7 +1341,8 @@ const classicSymbols = [
   { id: "cherry", icon: "cherry", weight: 18, triple: 10 },
   { id: "lemon", icon: "lemon", weight: 20, triple: 7 },
   { id: "grape", icon: "grape", weight: 20, triple: 6 },
-  { id: "orange", icon: "orange", weight: 22, triple: 5 }
+  { id: "orange", icon: "orange", weight: 22, triple: 5 },
+  { id: "coin", icon: "coin", weight: 10, triple: 18 }
 ];
 const classicById = Object.fromEntries(classicSymbols.map((symbol) => [symbol.id, symbol]));
 
@@ -1449,8 +1468,8 @@ window.addEventListener("pagehide", () => {
 /* ---------- البداية ---------- */
 const giftPhoto = document.querySelector("#giftPhoto");
 if (giftPhoto && window.DREAM_ART) giftPhoto.src = window.DREAM_ART.olympus;
-document.querySelectorAll("[data-wheel-icon]").forEach((el)=>{ el.innerHTML = fruitSvg(el.dataset.wheelIcon); });
-document.querySelectorAll("[data-choice-icon]").forEach((el)=>{ el.innerHTML = fruitSvg(el.dataset.choiceIcon); });
+document.querySelectorAll("[data-wheel-icon]").forEach((el)=>{ el.innerHTML = gameSymbol(el.dataset.wheelIcon); });
+document.querySelectorAll("[data-choice-icon]").forEach((el)=>{ el.innerHTML = gameSymbol(el.dataset.choiceIcon); });
 renderActiveRoom();
 renderBetOptions();
 renderWallet();
