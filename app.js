@@ -984,8 +984,128 @@ function isNewRoom(room, now = Date.now()) {
   const age = now - created;
   return age >= -60000 && age <= NEW_ROOM_WINDOW_MS;
 }
+function roomActivityMs(room) {
+  if (!room || typeof room !== "object") return null;
+  const stamps = [room.lastActivityAt, room.updatedAt]
+    .map((value) => typeof value === "number" ? value : (typeof value === "string" && value ? Date.parse(value) : NaN))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  (Array.isArray(room.chat) ? room.chat : []).forEach((entry) => {
+    const at = entry && typeof entry.at === "string" ? Date.parse(entry.at) : NaN;
+    if (Number.isFinite(at) && at > 0) stamps.push(at);
+  });
+  return stamps.length ? Math.max(...stamps) : null;
+}
+function isDedupableRoomOwner(ownerId) {
+  // Demo/platform rooms and legacy rooms without a trustworthy owner identity
+  // are not a user's personal room, so they must not collapse into one another.
+  return typeof ownerId === "string" && ownerId && ownerId !== "dream-demo" && ownerId !== "unknown";
+}
+function mergeDuplicateRoom(keeper, duplicate) {
+  const merged = { ...keeper };
+  const supervisorIds = sanitizeIdList([
+    ...sanitizeIdList(keeper.supervisorIds), ...sanitizeIdList(keeper.adminIds),
+    ...sanitizeIdList(duplicate.supervisorIds), ...sanitizeIdList(duplicate.adminIds)
+  ]).filter((id) => id !== merged.ownerId);
+  merged.supervisorIds = supervisorIds;
+  merged.adminIds = [...supervisorIds];
+  merged.lockedSeats = [...new Set([
+    ...(Array.isArray(keeper.lockedSeats) ? keeper.lockedSeats : []),
+    ...(Array.isArray(duplicate.lockedSeats) ? duplicate.lockedSeats : [])
+  ].filter((n) => Number.isInteger(n) && n >= 1 && n <= 10))].sort((a, b) => a - b);
+
+  const chatByKey = new Map();
+  [...(Array.isArray(duplicate.chat) ? duplicate.chat : []), ...(Array.isArray(keeper.chat) ? keeper.chat : [])]
+    .forEach((entry) => {
+      if (!entry || typeof entry !== "object") return;
+      const key = `${entry.at || ""}\u0000${entry.name || ""}\u0000${entry.text || ""}`;
+      chatByKey.set(key, entry);
+    });
+  merged.chat = [...chatByKey.values()]
+    .sort((a, b) => (Date.parse(a.at || "") || 0) - (Date.parse(b.at || "") || 0))
+    .slice(-60);
+
+  const created = [roomCreatedAtMs(keeper), roomCreatedAtMs(duplicate)].filter((value) => value !== null);
+  if (created.length) merged.createdAt = new Date(Math.min(...created)).toISOString();
+  const activity = [roomActivityMs(keeper), roomActivityMs(duplicate)].filter((value) => value !== null);
+  if (activity.length) {
+    merged.lastActivityAt = new Date(Math.max(...activity)).toISOString();
+    merged.updatedAt = merged.lastActivityAt;
+  }
+
+  // Keep the surviving room's identity/settings; only fill gaps from a duplicate.
+  if (!merged.name && duplicate.name) merged.name = duplicate.name;
+  if (!merged.topic && duplicate.topic) merged.topic = duplicate.topic;
+  if (!merged.inviteCode && duplicate.inviteCode) merged.inviteCode = duplicate.inviteCode;
+  if (!Array.isArray(merged.colors) && Array.isArray(duplicate.colors)) merged.colors = duplicate.colors;
+  if ((!merged.password && duplicate.password) || (!merged.privacy && duplicate.privacy)) {
+    merged.privacy = duplicate.privacy || merged.privacy;
+    merged.password = duplicate.password || merged.password || "";
+  }
+  const inviteCodes = [...new Set([
+    merged.inviteCode, duplicate.inviteCode,
+    ...(Array.isArray(keeper.alternateInviteCodes) ? keeper.alternateInviteCodes : []),
+    ...(Array.isArray(duplicate.alternateInviteCodes) ? duplicate.alternateInviteCodes : [])
+  ].filter((code) => typeof code === "string" && code))];
+  merged.alternateInviteCodes = inviteCodes.filter((code) => code !== merged.inviteCode);
+  const passwords = [...new Set([
+    merged.password, duplicate.password,
+    ...(Array.isArray(keeper.alternatePasswords) ? keeper.alternatePasswords : []),
+    ...(Array.isArray(duplicate.alternatePasswords) ? duplicate.alternatePasswords : [])
+  ].filter((password) => typeof password === "string" && password))];
+  merged.alternatePasswords = passwords.filter((password) => password !== merged.password);
+  return merged;
+}
+function dedupeRoomsByOwner(rooms, preferredRoomId = null) {
+  const list = Array.isArray(rooms) ? rooms.filter((room) => room && typeof room === "object") : [];
+  const groups = new Map();
+  list.forEach((room, index) => {
+    if (!isDedupableRoomOwner(room.ownerId)) return;
+    if (!groups.has(room.ownerId)) groups.set(room.ownerId, []);
+    groups.get(room.ownerId).push({ room, index });
+  });
+
+  const replacements = new Map(); // first index in group -> merged keeper
+  const removedIndexes = new Set();
+  const keeperIdByRemovedId = new Map();
+  groups.forEach((entries) => {
+    if (entries.length < 2) return;
+    const preferred = entries.find(({ room }) => room.id === preferredRoomId);
+    const keeperEntry = preferred || [...entries].sort((a, b) => {
+      const activityA = roomActivityMs(a.room);
+      const activityB = roomActivityMs(b.room);
+      if (activityA !== null || activityB !== null) {
+        return (activityB || 0) - (activityA || 0) || a.index - b.index;
+      }
+      const createdA = roomCreatedAtMs(a.room);
+      const createdB = roomCreatedAtMs(b.room);
+      if (createdA !== null || createdB !== null) {
+        return (createdA ?? Number.MAX_SAFE_INTEGER) - (createdB ?? Number.MAX_SAFE_INTEGER) || a.index - b.index;
+      }
+      return a.index - b.index;
+    })[0];
+    let keeper = { ...keeperEntry.room };
+    entries.forEach(({ room, index }) => {
+      if (index !== keeperEntry.index) keeper = mergeDuplicateRoom(keeper, room);
+      if (room.id !== keeper.id) keeperIdByRemovedId.set(room.id, keeper.id);
+    });
+    const firstIndex = entries[0].index;
+    replacements.set(firstIndex, keeper);
+    entries.forEach(({ index }) => { if (index !== firstIndex) removedIndexes.add(index); });
+  });
+
+  const deduped = [];
+  list.forEach((room, index) => {
+    if (replacements.has(index)) deduped.push(replacements.get(index));
+    else if (!removedIndexes.has(index)) deduped.push(room);
+  });
+  return { rooms: deduped, keeperIdByRemovedId };
+}
+function ownedRoom(rooms) {
+  return dedupeRoomsByOwner(rooms).rooms.find((room) => isRoomOwner(room)) || null;
+}
+function canCreateRoom(rooms) { return !ownedRoom(rooms); }
 function roomSectionRooms(section, rooms, now = Date.now()) {
-  const list = Array.isArray(rooms) ? rooms : [];
+  const list = dedupeRoomsByOwner(rooms).rooms;
   if (section === "mine") {
     return list.filter((room) => isRoomOwner(room) || isRoomSupervisor(room))
       .sort((a, b) => Number(isRoomOwner(b)) - Number(isRoomOwner(a))
@@ -1066,11 +1186,15 @@ function loadRooms() {
       // Migration: strip invented people/fake chat; add ownerId/supervisorIds/createdAt
       // without inventing supervision or a creation date (unknown date stays null, so
       // legacy rooms are not falsely counted in «الجديد»).
-      const rooms = parsed.rooms.map((room) => normalizeRoom({
+      const normalizedRooms = parsed.rooms.map((room) => normalizeRoom({
         ...room,
         chat:(Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream") && !/^تم إنشاء غرفة\b/.test(String(entry.text||"").trim())).slice(-60)
       }));
-      return { rooms, activeRoomId: parsed.activeRoomId || rooms[0].id };
+      // One owned room per user: collapse saved duplicates for the same owner,
+      // preferring the room that was active/entered, then latest activity.
+      const { rooms, keeperIdByRemovedId } = dedupeRoomsByOwner(normalizedRooms, parsed.activeRoomId || null);
+      const activeRoomId = keeperIdByRemovedId.get(parsed.activeRoomId) || parsed.activeRoomId;
+      return { rooms, activeRoomId: rooms.some((room) => room.id === activeRoomId) ? activeRoomId : rooms[0].id };
     }
   } catch (_) {}
   const rooms = defaultRooms();
@@ -1102,7 +1226,36 @@ function renderRoomSectionTabs() {
     badge.textContent = String(counts[badge.dataset.roomCount] ?? 0);
   });
 }
+function renderCreateRoomButton() {
+  const mine = ownedRoom(roomState.rooms);
+  if (!elements.createRoomToggle) return mine;
+  elements.createRoomToggle.dataset.mode = mine ? "edit-own-room" : "create-room";
+  elements.createRoomToggle.setAttribute("aria-label", mine ? "تعديل غرفتي" : "إنشاء غرفة");
+  elements.createRoomToggle.innerHTML = mine
+    ? `<svg aria-hidden="true"><use href="#icon-settings"/></svg> تعديل غرفتي`
+    : `<svg aria-hidden="true"><use href="#icon-plus"/></svg> إنشاء غرفة`;
+  if (mine && elements.createRoomForm) elements.createRoomForm.hidden = true;
+  return mine;
+}
+function touchRoom(room) {
+  if (!room) return;
+  const now = new Date().toISOString();
+  room.lastActivityAt = now;
+  room.updatedAt = now;
+}
+function enforceOneRoomPerOwner() {
+  const { rooms, keeperIdByRemovedId } = dedupeRoomsByOwner(roomState.rooms, enteredRoomId || roomState.activeRoomId);
+  if (rooms.length !== roomState.rooms.length) {
+    roomState.rooms = rooms;
+    roomState.activeRoomId = keeperIdByRemovedId.get(roomState.activeRoomId) || roomState.activeRoomId;
+    if (!roomState.rooms.some((room) => room.id === roomState.activeRoomId)) roomState.activeRoomId = roomState.rooms[0].id;
+    saveRooms();
+  }
+  return roomState.rooms;
+}
 function renderRooms() {
+  enforceOneRoomPerOwner();
+  renderCreateRoomButton();
   renderRoomSectionTabs();
   elements.roomsGrid.replaceChildren();
   const visible = roomSectionRooms(roomSection, roomState.rooms);
@@ -1167,6 +1320,7 @@ function renderSeats() {
         const current = new Set(Array.isArray(room.lockedSeats) ? room.lockedSeats : []);
         if (current.has(num)) current.delete(num); else current.add(num);
         room.lockedSeats = [...current].sort((a, b) => a - b);
+        touchRoom(room);
         saveRooms(); renderSeats();
         showToast(current.has(num) ? `تم قفل المقعد ${num}` : `تم فتح المقعد ${num}`);
       });
@@ -1215,6 +1369,7 @@ function addChat(name, text, system = false) {
   const entry = roomChat(name, text, system);
   room.chat.push(entry);
   room.chat = room.chat.slice(-60);
+  touchRoom(room);
   saveRooms();
   window.setTimeout(() => {
     const line = document.createElement("div");
@@ -1334,13 +1489,17 @@ async function selectRoom(roomId, viaInvite = false) {
   if (!roomIsAccessible(room) && !viaInvite) {
     const password = window.prompt(`غرفة «${room.name}» خاصة. أدخل كلمة السر أو استخدم رمز الدعوة:`);
     if (password === null) return false;
-    if (password !== room.password && password.trim().toUpperCase() !== room.inviteCode) {
+    const enteredCode = password.trim().toUpperCase();
+    const validPasswords = [room.password, ...(Array.isArray(room.alternatePasswords) ? room.alternatePasswords : [])];
+    const validInviteCodes = [room.inviteCode, ...(Array.isArray(room.alternateInviteCodes) ? room.alternateInviteCodes : [])];
+    if (!validPasswords.includes(password) && !validInviteCodes.includes(enteredCode)) {
       showToast("كلمة السر أو رمز الدعوة غير صحيح"); audio.play("lose"); return false;
     }
     unlockedRooms.add(room.id);
   }
   if (viaInvite) unlockedRooms.add(room.id);
   roomState.activeRoomId = room.id;
+  touchRoom(room);
   enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; screen = "room"; openGame = null;
   elements.roomSettingsForm.hidden = true;
   renderActiveRoom();
@@ -1361,8 +1520,22 @@ document.querySelectorAll("[data-room-view]").forEach((button) => {
     setRoomView(button.dataset.roomView);
   });
 });
+async function openOwnRoomSettings() {
+  const mine = ownedRoom(roomState.rooms);
+  if (!mine) return false;
+  elements.createRoomForm.hidden = true;
+  showToast("عندك غرفة واحدة بالفعل");
+  const entered = await selectRoom(mine.id, true);
+  if (entered) {
+    fillRoomSettings();
+    elements.roomSettingsForm.hidden = false;
+    elements.settingsRoomName.focus();
+  }
+  return entered;
+}
 elements.createRoomToggle.addEventListener("click", async () => {
   await audio.ensure();
+  if (!canCreateRoom(roomState.rooms)) { await openOwnRoomSettings(); return; }
   elements.createRoomForm.hidden = !elements.createRoomForm.hidden;
   if (!elements.createRoomForm.hidden) elements.newRoomName.focus();
 });
@@ -1372,6 +1545,7 @@ elements.newRoomPrivacy.addEventListener("change", () => {
 });
 elements.createRoomForm.addEventListener("submit", async (event) => {
   event.preventDefault(); await audio.ensure();
+  if (!canCreateRoom(roomState.rooms)) { await openOwnRoomSettings(); return; }
   const name = elements.newRoomName.value.trim();
   if (!name) return;
   const privacy = elements.newRoomPrivacy.value;
@@ -1381,7 +1555,7 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
     id:`room-${Date.now()}`, name, topic:elements.newRoomTopic.value.trim() || "غرفة صوتية جديدة",
     privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(),
     owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[], lockedSeats:[],
-    createdAt:new Date().toISOString(), mine:true,
+    createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), lastActivityAt:new Date().toISOString(), mine:true,
     listeners:1, seed:roomState.rooms.length,
     colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
     chat:[]
@@ -1395,7 +1569,8 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
 elements.joinRoomForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const code = elements.joinRoomCode.value.trim().toUpperCase();
-  const room = roomState.rooms.find((item)=>item.inviteCode === code);
+  const room = roomState.rooms.find((item)=>item.inviteCode === code
+    || (Array.isArray(item.alternateInviteCodes) && item.alternateInviteCodes.includes(code)));
   if (!room) { showToast("رمز الدعوة غير موجود"); audio.play("lose"); return; }
   elements.joinRoomCode.value = "";
   await selectRoom(room.id, true);
@@ -1413,7 +1588,9 @@ elements.roomSettingsForm.addEventListener("submit", async (event) => {
   room.name = elements.settingsRoomName.value.trim() || room.name;
   room.topic = elements.settingsRoomTopic.value.trim();
   room.privacy = privacy; room.password = privacy === "private" ? password : "";
+  room.alternatePasswords = [];
   if (!room.inviteCode) room.inviteCode = makeInviteCode();
+  touchRoom(room);
   renderActiveRoom(); audio.play("win"); showToast("تم حفظ إعدادات الغرفة");
 });
 elements.copyInviteButton.addEventListener("click", async () => {
@@ -1423,7 +1600,7 @@ elements.copyInviteButton.addEventListener("click", async () => {
 });
 elements.regenerateInviteButton.addEventListener("click", async () => {
   const room = activeRoom(); if (!isRoomOwner(room) && !isRoomSupervisor(room)) return;
-  room.inviteCode = makeInviteCode(); renderActiveRoom(); showToast(`رمز الدعوة الجديد ${room.inviteCode}`);
+  room.inviteCode = makeInviteCode(); room.alternateInviteCodes = []; touchRoom(room); renderActiveRoom(); showToast(`رمز الدعوة الجديد ${room.inviteCode}`);
 });
 elements.deleteRoomButton.addEventListener("click", async () => {
   const room = activeRoom(); if (!isRoomOwner(room)) return;
