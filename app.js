@@ -509,7 +509,8 @@ const elements = {
   settingsRoomName: $("#settingsRoomName"), settingsRoomTopic: $("#settingsRoomTopic"),
   settingsRoomPrivacy: $("#settingsRoomPrivacy"), settingsRoomPassword: $("#settingsRoomPassword"),
   copyInviteButton: $("#copyInviteButton"), regenerateInviteButton: $("#regenerateInviteButton"),
-  deleteRoomButton: $("#deleteRoomButton")
+  deleteRoomButton: $("#deleteRoomButton"), roomViewTabs: $("#roomViewTabs"),
+  roomMainView: $("#roomMainView"), roomGames: $("#games")
 };
 
 
@@ -918,9 +919,83 @@ function credit(amount, label) {
 /* ---------- الغرف العامة والخاصة والدردشة والهدية ---------- */
 const ROOMS_KEY = "dream-rooms-v2";
 const unlockedRooms = new Set();
-let roomFilter = "all";
-let enteredRoomId = null; // null on app entry: no seats/mics shown until the user enters a room
+let roomSection = "all"; // mine | all | new — horizontal tabs, one section visible at a time
+let roomView = "room"; // room | games — games live in their own slot inside the room
+let enteredRoomId = null; // null on app entry: no seats/mics/games shown until the user enters a room
 let micToolsRevealed = false;
+
+/* room-sections:start — pure logic, unit-tested in npm test */
+const CURRENT_USER_ID = "me";
+const DEMO_ROOM_IDS = new Set(["stars","friends","games","music","vip","algeria"]);
+const NEW_ROOM_WINDOW_MS = 48 * 60 * 60 * 1000;
+function sanitizeIdList(value) {
+  return [...new Set((Array.isArray(value) ? value : []).filter((id) => typeof id === "string" && id))];
+}
+function roomCreatedAtMs(room) {
+  const raw = room ? room.createdAt : null;
+  const ms = typeof raw === "number" ? raw : (typeof raw === "string" && raw ? Date.parse(raw) : NaN);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+function isRoomOwner(room) { return Boolean(room) && room.ownerId === CURRENT_USER_ID; }
+function isRoomSupervisor(room) {
+  return Boolean(room) && (sanitizeIdList(room.supervisorIds).includes(CURRENT_USER_ID)
+    || sanitizeIdList(room.adminIds).includes(CURRENT_USER_ID));
+}
+function isNewRoom(room, now = Date.now()) {
+  const created = roomCreatedAtMs(room);
+  if (created === null) return false; // no trustworthy date: never counted as new
+  const age = now - created;
+  return age >= -60000 && age <= NEW_ROOM_WINDOW_MS;
+}
+function roomSectionRooms(section, rooms, now = Date.now()) {
+  const list = Array.isArray(rooms) ? rooms : [];
+  if (section === "mine") {
+    return list.filter((room) => isRoomOwner(room) || isRoomSupervisor(room))
+      .sort((a, b) => Number(isRoomOwner(b)) - Number(isRoomOwner(a))
+        || (roomCreatedAtMs(b) || 0) - (roomCreatedAtMs(a) || 0));
+  }
+  if (section === "new") {
+    return list.filter((room) => isNewRoom(room, now))
+      .sort((a, b) => roomCreatedAtMs(b) - roomCreatedAtMs(a));
+  }
+  return [...list];
+}
+function roomAgeLabel(room, now = Date.now()) {
+  const created = roomCreatedAtMs(room);
+  if (created === null) return "تاريخ الفتح غير مؤكد";
+  const minutes = Math.max(0, Math.floor((now - created) / 60000));
+  if (minutes < 1) return "فُتحت الآن";
+  if (minutes < 60) return `فُتحت قبل ${minutes} دقيقة`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `فُتحت قبل ${hours} ساعة`;
+  const days = Math.floor(hours / 24);
+  return `فُتحت قبل ${days} يوم`;
+}
+function normalizeRoom(room) {
+  const source = room && typeof room === "object" ? room : {};
+  const supervisorIds = sanitizeIdList([...sanitizeIdList(source.supervisorIds), ...sanitizeIdList(source.adminIds)]);
+  let ownerId = typeof source.ownerId === "string" && source.ownerId ? source.ownerId : null;
+  if (!ownerId) {
+    if (DEMO_ROOM_IDS.has(source.id)) ownerId = "dream-demo";
+    else if (source.mine === true || (typeof source.id === "string" && source.id.startsWith("room-"))) ownerId = CURRENT_USER_ID;
+    else ownerId = "unknown";
+  }
+  let createdMs = roomCreatedAtMs(source);
+  if (createdMs === null && typeof source.id === "string") {
+    const match = source.id.match(/^room-(\d{12,})$/);
+    if (match) {
+      const derived = Number(match[1]);
+      if (derived > Date.UTC(2020, 0, 1) && derived <= Date.now() + 86400000) createdMs = derived;
+    }
+  }
+  return {
+    ...source, ownerId, supervisorIds, adminIds: [...supervisorIds],
+    createdAt: createdMs === null ? null : new Date(createdMs).toISOString(),
+    owner: ownerId === CURRENT_USER_ID ? "أنت" : (ownerId === "dream-demo" ? "Dream" : "صاحب الغرفة"),
+    mine: ownerId === CURRENT_USER_ID, listeners: 1
+  };
+}
+/* room-sections:end */
 
 function makeInviteCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -932,7 +1007,8 @@ function roomChat(name, text, system = false) { return { name, text, system, at:
 function defaultRooms() {
   const demo = (id,name,topic,privacy,password,inviteCode,colors) => ({
     id, name, topic: `${topic} — غرفة تجريبية فارغة`, privacy, password, inviteCode,
-    owner:"أنت", mine:true, listeners:1, seed:0, colors,
+    owner:"Dream", ownerId:"dream-demo", supervisorIds:[], adminIds:[], createdAt:null,
+    mine:false, listeners:1, seed:0, colors,
     chat:[roomChat("Dream","هذه غرفة تجريبية فارغة. أنت وحدك هنا حتى ينضم أشخاص حقيقيون.",true)]
   });
   return [
@@ -948,9 +1024,11 @@ function loadRooms() {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(ROOMS_KEY) || "null");
     if (parsed && Array.isArray(parsed.rooms) && parsed.rooms.length) {
-      // Migration: strip invented people/listeners/fake chat saved by older versions.
-      const rooms = parsed.rooms.map((room) => ({
-        ...room, owner:"أنت", mine:true, listeners:1,
+      // Migration: strip invented people/fake chat; add ownerId/supervisorIds/createdAt
+      // without inventing supervision or a creation date (unknown date stays null, so
+      // legacy rooms are not falsely counted in «الجديد»).
+      const rooms = parsed.rooms.map((room) => normalizeRoom({
+        ...room,
         chat:(Array.isArray(room.chat)?room.chat:[]).filter((entry)=>entry && (entry.name==="أنت" || entry.name==="Dream")).slice(-60)
       }));
       return { rooms, activeRoomId: parsed.activeRoomId || rooms[0].id };
@@ -967,15 +1045,35 @@ function activeRoom() {
   return roomState.rooms.find((room) => room.id === roomState.activeRoomId) || roomState.rooms[0];
 }
 function roomIsAccessible(room) {
-  return room.privacy === "public" || room.mine || unlockedRooms.has(room.id);
+  return room.privacy === "public" || isRoomOwner(room) || isRoomSupervisor(room)
+    || room.ownerId === "dream-demo" || unlockedRooms.has(room.id);
+}
+function renderRoomSectionTabs() {
+  const counts = {
+    mine: roomSectionRooms("mine", roomState.rooms).length,
+    all: roomSectionRooms("all", roomState.rooms).length,
+    new: roomSectionRooms("new", roomState.rooms).length
+  };
+  document.querySelectorAll("[data-room-section]").forEach((button) => {
+    const active = button.dataset.roomSection === roomSection;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll("[data-room-count]").forEach((badge) => {
+    badge.textContent = String(counts[badge.dataset.roomCount] ?? 0);
+  });
 }
 function renderRooms() {
+  renderRoomSectionTabs();
   elements.roomsGrid.replaceChildren();
-  const visible = roomState.rooms.filter((room) =>
-    roomFilter === "all" || (roomFilter === "mine" ? room.mine : room.privacy === roomFilter));
+  const visible = roomSectionRooms(roomSection, roomState.rooms);
   if (!visible.length) {
     const empty = document.createElement("div"); empty.className = "rooms-empty";
-    empty.textContent = roomFilter === "mine" ? "ما عندك حتى غرفة بعد. أنشئ أول غرفة من الزر أعلاه." : "لا توجد غرف في هذا التصنيف.";
+    empty.textContent = roomSection === "mine"
+      ? "ما عندك حتى غرفة بعد، ولا غرفة تشرف عليها. أنشئ غرفتك من الزر أعلاه وستظهر هنا في «الخاصة بي»."
+      : roomSection === "new"
+        ? "لا توجد غرف جديدة فُتحت خلال آخر 48 ساعة."
+        : "لا توجد غرف بعد.";
     elements.roomsGrid.append(empty); return;
   }
   visible.forEach((room) => {
@@ -985,16 +1083,20 @@ function renderRooms() {
     card.style.setProperty("--room-a", room.colors?.[0] || "rgba(76,43,179,.5)");
     card.style.setProperty("--room-b", room.colors?.[1] || "rgba(9,11,24,.92)");
     card.setAttribute("aria-label", `دخول غرفة ${room.name}`);
+    const relation = isRoomOwner(room) ? "غرفتي" : isRoomSupervisor(room) ? "إشراف"
+      : room.ownerId === "dream-demo" ? "غرفة تجريبية" : "غرفة أخرى";
     card.innerHTML = `
       <span class="room-card-top">
         <span class="room-privacy ${room.privacy}"><svg aria-hidden="true"><use href="#icon-${room.privacy === "private" ? "lock" : "globe"}"/></svg>${room.privacy === "private" ? "خاصة" : "عامة"}</span>
         <span class="room-live-count"><i></i>فارغة — أنت وحدك</span>
       </span>
       <h3></h3><p></p>
-      <span class="room-card-meta"><span class="room-owner"><i></i><span></span></span><span class="room-enter">${room.id === roomState.activeRoomId ? "أنت هنا" : "دخول"}</span></span>`;
+      <span class="room-card-meta"><span class="room-owner"><i></i><span></span></span><span class="room-enter">${room.id === roomState.activeRoomId ? "أنت هنا" : "دخول"}</span></span>
+      <span class="room-age"></span>`;
     card.querySelector("h3").textContent = room.name;
     card.querySelector("p").textContent = room.topic || "غرفة صوتية";
-    card.querySelector(".room-owner span").textContent = "غرفتك";
+    card.querySelector(".room-owner span").textContent = relation;
+    card.querySelector(".room-age").textContent = roomAgeLabel(room);
     card.addEventListener("click", () => selectRoom(room.id));
     elements.roomsGrid.append(card);
   });
@@ -1009,7 +1111,7 @@ function renderSeats() {
   const monogram = document.createElement("span"); monogram.className = "seat-monogram"; monogram.textContent = "أ";
   avatar.append(monogram);
   const label = document.createElement("span"); label.className = "seat-name"; label.textContent = "أنت";
-  const role = document.createElement("span"); role.className = "seat-role"; role.textContent = "صاحب الغرفة · متحدث";
+  const role = document.createElement("span"); role.className = "seat-role"; role.textContent = isRoomOwner(activeRoom()) ? "صاحب الغرفة · متحدث" : isRoomSupervisor(activeRoom()) ? "مشرف · متحدث" : "متحدث";
   userSeat.append(avatar, label, role); elements.seats.append(userSeat);
   for (let i=0;i<7;i+=1) {
     const emptySeat = document.createElement("div"); emptySeat.className = "seat empty";
@@ -1052,11 +1154,26 @@ function fillRoomSettings() {
   elements.settingsRoomTopic.value = room.topic || "";
   elements.settingsRoomPrivacy.value = room.privacy;
   elements.settingsRoomPassword.value = room.password || "";
-  const editable = Boolean(room.mine);
+  const editable = isRoomOwner(room) || isRoomSupervisor(room);
   [elements.settingsRoomName,elements.settingsRoomTopic,elements.settingsRoomPrivacy,elements.settingsRoomPassword,
-   elements.regenerateInviteButton,elements.deleteRoomButton].forEach((el)=>{ el.disabled = !editable; });
+   elements.regenerateInviteButton].forEach((el)=>{ el.disabled = !editable; });
+  elements.deleteRoomButton.disabled = !isRoomOwner(room);
   elements.roomSettingsForm.querySelector('button[type="submit"]').disabled = !editable;
-  elements.roomSettingsHint.textContent = "أنت صاحب هذه الغرفة";
+  elements.roomSettingsHint.textContent = isRoomOwner(room) ? "أنت صاحب هذه الغرفة"
+    : isRoomSupervisor(room) ? "عندك إشراف على هذه الغرفة" : "الإعدادات لصاحب الغرفة أو المشرف عليها";
+}
+function setRoomView(view) {
+  roomView = view === "games" ? "games" : "room";
+  const entered = enteredRoomId === activeRoom().id;
+  if (elements.roomViewTabs) elements.roomViewTabs.hidden = !entered;
+  if (elements.roomMainView) elements.roomMainView.hidden = !entered || roomView !== "room";
+  if (elements.roomGames) elements.roomGames.hidden = !entered || roomView !== "games";
+  document.querySelectorAll("[data-room-view]").forEach((button) => {
+    const active = button.dataset.roomView === roomView;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  if (!entered || roomView !== "games") audio.leaveGame();
 }
 function renderActiveRoom() {
   const room = activeRoom();
@@ -1074,6 +1191,7 @@ function renderActiveRoom() {
   if (elements.enterRoom) elements.enterRoom.hidden = entered;
   if (elements.enableMic) elements.enableMic.hidden = !entered || micToolsRevealed;
   if (elements.micPanel) elements.micPanel.hidden = !entered || !micToolsRevealed;
+  setRoomView(roomView);
   renderRooms(); renderSeats(); renderChat(); fillRoomSettings(); saveRooms();
   const roomSection=document.querySelector("#room");
   if(roomSection && !prefersReducedMotion){ roomSection.classList.remove("room-enter"); void roomSection.offsetWidth; roomSection.classList.add("room-enter"); }
@@ -1092,7 +1210,7 @@ async function selectRoom(roomId, viaInvite = false) {
   }
   if (viaInvite) unlockedRooms.add(room.id);
   roomState.activeRoomId = room.id;
-  enteredRoomId = room.id; micToolsRevealed = false;
+  enteredRoomId = room.id; micToolsRevealed = false; roomView = "room";
   elements.roomSettingsForm.hidden = true;
   renderActiveRoom();
   audio.play("chip");
@@ -1100,11 +1218,16 @@ async function selectRoom(roomId, viaInvite = false) {
   document.querySelector("#room").scrollIntoView({ behavior:"smooth", block:"start" });
   return true;
 }
-document.querySelectorAll("[data-room-filter]").forEach((button) => {
+document.querySelectorAll("[data-room-section]").forEach((button) => {
   button.addEventListener("click", () => {
-    roomFilter = button.dataset.roomFilter;
-    document.querySelectorAll("[data-room-filter]").forEach((item)=>item.classList.toggle("active", item === button));
-    renderRooms();
+    roomSection = button.dataset.roomSection;
+    renderRooms(); // only the chosen section's rooms are shown
+  });
+});
+document.querySelectorAll("[data-room-view]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (enteredRoomId !== activeRoom().id) return; // games slot exists only inside a room
+    setRoomView(button.dataset.roomView);
   });
 });
 elements.createRoomToggle.addEventListener("click", async () => {
@@ -1125,12 +1248,14 @@ elements.createRoomForm.addEventListener("submit", async (event) => {
   if (privacy === "private" && password.length < 3) { showToast("اختر كلمة سر من 3 أحرف على الأقل"); return; }
   const room = {
     id:`room-${Date.now()}`, name, topic:elements.newRoomTopic.value.trim() || "غرفة صوتية جديدة",
-    privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(), owner:"أنت", mine:true,
+    privacy, password:privacy === "private" ? password : "", inviteCode:makeInviteCode(),
+    owner:"أنت", ownerId:CURRENT_USER_ID, supervisorIds:[], adminIds:[],
+    createdAt:new Date().toISOString(), mine:true,
     listeners:1, seed:roomState.rooms.length,
     colors:privacy === "private" ? ["rgba(92,56,5,.52)","rgba(10,8,18,.96)"] : ["rgba(76,43,179,.52)","rgba(9,11,24,.92)"],
     chat:[roomChat("Dream",`تم إنشاء غرفة ${name}`,true)]
   };
-  roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id; enteredRoomId = room.id; micToolsRevealed = false;
+  roomState.rooms.unshift(room); unlockedRooms.add(room.id); roomState.activeRoomId = room.id; enteredRoomId = room.id; micToolsRevealed = false; roomView = "room"; roomSection = "mine";
   elements.createRoomForm.reset(); elements.newRoomPasswordWrap.hidden = true; elements.createRoomForm.hidden = true;
   renderActiveRoom(); audio.play("win");
   showToast(privacy === "private" ? `تم إنشاء الغرفة الخاصة. رمز الدعوة ${room.inviteCode}` : "تم إنشاء الغرفة العامة");
@@ -1150,7 +1275,7 @@ elements.roomSettingsToggle.addEventListener("click", async () => {
 });
 elements.roomSettingsForm.addEventListener("submit", async (event) => {
   event.preventDefault(); await audio.ensure();
-  const room = activeRoom(); if (!room.mine) return;
+  const room = activeRoom(); if (!isRoomOwner(room) && !isRoomSupervisor(room)) return;
   const privacy = elements.settingsRoomPrivacy.value;
   const password = elements.settingsRoomPassword.value.trim();
   if (privacy === "private" && password.length < 3) { showToast("كلمة السر قصيرة"); return; }
@@ -1166,15 +1291,15 @@ elements.copyInviteButton.addEventListener("click", async () => {
   catch (_) { window.prompt("رمز الدعوة:", code); }
 });
 elements.regenerateInviteButton.addEventListener("click", async () => {
-  const room = activeRoom(); if (!room.mine) return;
+  const room = activeRoom(); if (!isRoomOwner(room) && !isRoomSupervisor(room)) return;
   room.inviteCode = makeInviteCode(); renderActiveRoom(); showToast(`رمز الدعوة الجديد ${room.inviteCode}`);
 });
 elements.deleteRoomButton.addEventListener("click", async () => {
-  const room = activeRoom(); if (!room.mine) return;
+  const room = activeRoom(); if (!isRoomOwner(room)) return;
   if (!window.confirm(`حذف غرفة «${room.name}» من هذا الجهاز؟`)) return;
   roomState.rooms = roomState.rooms.filter((item)=>item.id !== room.id);
   if (!roomState.rooms.length) roomState.rooms = defaultRooms();
-  roomState.activeRoomId = roomState.rooms[0].id; enteredRoomId = null; micToolsRevealed = false;
+  roomState.activeRoomId = roomState.rooms[0].id; enteredRoomId = null; micToolsRevealed = false; roomView = "room";
   elements.roomSettingsForm.hidden = true; renderActiveRoom(); showToast("تم حذف الغرفة");
 });
 elements.enterRoom?.addEventListener("click", async () => {
@@ -1333,6 +1458,7 @@ function renderBetOptions() {
 
 document.querySelectorAll("[data-game-tab]").forEach((tab) => {
   tab.addEventListener("click", async () => {
+    if (enteredRoomId !== activeRoom().id || roomView !== "games") return;
     await audio.ensure();
     document.querySelectorAll("[data-game-tab]").forEach((item) => item.classList.toggle("active", item === tab));
     document.querySelectorAll("[data-game-panel]").forEach((panel) => {

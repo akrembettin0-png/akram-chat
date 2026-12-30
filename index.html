@@ -85,17 +85,16 @@
         <div>
           <span class="eyebrow">DREAM LOUNGE</span>
           <h2 id="roomsTitle">الغرف الصوتية</h2>
-          <p>اختر غرفة عامة، ادخل غرفة خاصة برمز، أو أنشئ غرفتك. الغرف محفوظة محلياً في هذا النموذج.</p>
+          <p>الخاصة بي: غرفتك والغرف التي تشرف عليها. الكل: كل الغرف. الجديد: الغرف التي فُتحت خلال آخر 48 ساعة.</p>
         </div>
         <button id="createRoomToggle" class="lux-button" type="button"><svg aria-hidden="true"><use href="#icon-plus"/></svg> إنشاء غرفة</button>
       </div>
 
       <div class="room-tools">
-        <div class="room-filters" role="group" aria-label="تصفية الغرف">
-          <button type="button" class="room-filter active" data-room-filter="all">الكل</button>
-          <button type="button" class="room-filter" data-room-filter="public"><svg aria-hidden="true"><use href="#icon-globe"/></svg> عامة</button>
-          <button type="button" class="room-filter" data-room-filter="private"><svg aria-hidden="true"><use href="#icon-lock"/></svg> خاصة</button>
-          <button type="button" class="room-filter" data-room-filter="mine">غرفي</button>
+        <div class="room-filters room-tabs" role="tablist" aria-label="أقسام الغرف">
+          <button type="button" class="room-filter room-tab" role="tab" aria-selected="false" data-room-section="mine">الخاصة بي <span class="room-count" data-room-count="mine">0</span></button>
+          <button type="button" class="room-filter room-tab active" role="tab" aria-selected="true" data-room-section="all">الكل <span class="room-count" data-room-count="all">0</span></button>
+          <button type="button" class="room-filter room-tab" role="tab" aria-selected="false" data-room-section="new">الجديد <span class="room-count" data-room-count="new">0</span></button>
         </div>
         <form id="joinRoomForm" class="join-room-form">
           <label class="sr-only" for="joinRoomCode">رمز دعوة الغرفة الخاصة</label>
@@ -124,7 +123,7 @@
         </div>
       </form>
 
-      <div id="roomsGrid" class="rooms-grid" aria-live="polite"></div>
+      <div id="roomsGrid" class="rooms-grid" role="tabpanel" aria-label="غرف القسم المختار" aria-live="polite"></div>
       <p class="sync-note">المزامنة الحقيقية بين المستخدمين تحتاج خادماً لاحقاً؛ هنا منطق الغرف والخصوصية والدردشة يعمل محلياً للتجربة.</p>
     </section>
 
@@ -168,6 +167,11 @@
       </form>
 
       <button id="enterRoomButton" class="enter-room-button" type="button">دخول الغرفة</button>
+      <div id="roomViewTabs" class="room-view-tabs" role="tablist" aria-label="أقسام داخل الغرفة" hidden>
+        <button type="button" class="room-view-tab active" role="tab" aria-selected="true" data-room-view="room">الغرفة</button>
+        <button type="button" class="room-view-tab" role="tab" aria-selected="false" data-room-view="games"><svg aria-hidden="true"><use href="#icon-game"/></svg> الألعاب</button>
+      </div>
+      <div id="roomMainView" class="room-main-view" hidden>
       <div id="seatsGrid" class="seats-grid" aria-label="مقاعد المتحدثين" hidden></div>
 
       <div class="listeners-row" hidden>
@@ -198,14 +202,14 @@
           <button type="submit" aria-label="إرسال الرسالة"><svg aria-hidden="true"><use href="#icon-send"/></svg><span>إرسال</span></button>
         </form>
       </div>
-    </section>
+      </div>
 
-    <section id="games" class="games glass" aria-labelledby="gamesTitle">
+      <div id="games" class="games room-games" aria-labelledby="gamesTitle" hidden>
       <div class="games-head">
         <div>
-          <span class="eyebrow">DREAM CASINO LOUNGE</span>
-          <h2 id="gamesTitle">صالة الألعاب</h2>
-          <p>تلعب داخل <strong id="activeRoomGameLabel">الغرفة الحالية</strong> بعملات افتراضية محلية فقط.</p>
+          <span class="eyebrow">ROOM GAMES</span>
+          <h2 id="gamesTitle">الألعاب</h2>
+          <p>خانة الألعاب داخل <strong id="activeRoomGameLabel">الغرفة الحالية</strong> — اختر لعبة للعب داخل هذه الغرفة بعملات افتراضية محلية فقط.</p>
         </div>
         <div class="bet-picker" aria-label="اختيار قيمة الرهان">
           <span>الرهان</span>
@@ -306,6 +310,7 @@
         <p id="classicMessage" class="game-message" role="status">ثلاث سبعات على الخط الأوسط تفتح الجاكبوت.</p>
         <button id="classicSpinButton" class="play-button crimson" type="button"><span>تدوير 777</span></button>
       </article>
+      </div>
     </section>
 
     <section id="history" class="history glass" aria-labelledby="historyTitle">
@@ -324,7 +329,6 @@
   <nav class="bottom-nav" aria-label="التنقل الرئيسي">
     <a href="#rooms"><svg aria-hidden="true"><use href="#icon-home"/></svg><span>الغرف</span></a>
     <a href="#room"><svg aria-hidden="true"><use href="#icon-users"/></svg><span>الغرفة</span></a>
-    <a href="#games" class="nav-center"><svg aria-hidden="true"><use href="#icon-game"/></svg><span>الألعاب</span></a>
     <a href="#history"><svg aria-hidden="true"><use href="#icon-history"/></svg><span>السجل</span></a>
   </nav>
 
