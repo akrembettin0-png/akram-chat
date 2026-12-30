@@ -34,6 +34,7 @@ assert.ok(html.includes('src="server-client.js"') || html.includes("server-clien
 assert.ok(css.includes('body[data-server-mode="true"]'));
 assert.ok(html.includes("maximum-scale=1, user-scalable=no"), "app viewport must not pinch-zoom");
 assert.ok(css.includes("touch-action:pan-x pan-y"), "touch gestures must pan/scroll without pinch zoom");
+assert.ok(css.includes("Final side-fit pass") && css.includes("width:100vw;max-width:100vw"), "mobile side-fit overrides missing");
 for (const guard of ["gesturestart", "event.touches.length > 1", "dblclick", "event.ctrlKey"])
   assert.ok(html.includes(guard), `zoom guard missing ${guard}`);
 assert.ok(app.includes("window.DreamLocal"), "local bridge missing");
